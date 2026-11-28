@@ -194,5 +194,139 @@ namespace ProjectFrontier.Farm.Tests
             restoredGrid.CatchUpAll(1, BaseTimeMs + 300_000L);
             Assert.IsTrue(restoredGrid.GetCell(6, 2).IsMature);
         }
+
+        // ------------------------------------------------------------------ #33: growth cap per watering, save format v2
+
+        private static ChunkedFarmGrid PlantWateredEmberroot(int gx, int gy)
+        {
+            var grid = new ChunkedFarmGrid();
+            var inv = new InventoryState(seedStarterKit: false);
+            inv.AddItem(ItemCatalog.SeedEmberroot, 1);
+            Assert.IsTrue(grid.Till(gx, gy, 1, BaseTimeMs));
+            Assert.IsTrue(grid.Plant(gx, gy, ItemCatalog.SeedEmberroot, inv, 1, BaseTimeMs));
+            Assert.IsTrue(grid.Water(gx, gy, 1, BaseTimeMs));
+            return grid;
+        }
+
+        [Test]
+        public void CatchUp_OneWatering_GrantsAtMostOneDayStep_EvenWhenEvaluatedBeforeRollover()
+        {
+            // Emberroot: 2 days, 420s offline. A phase change at +300s grants the time-based step (capped at 0.5)...
+            var grid = PlantWateredEmberroot(0, 0);
+            grid.CatchUpAll(1, BaseTimeMs + 300_000L);
+            Assert.AreEqual(0.5f, grid.GetCell(0, 0).GrowthProgress, 0.001f);
+
+            // ...and the overnight rollover of the SAME watering must not grant a second step (was: Mature).
+            grid.CatchUpAll(2, BaseTimeMs + 301_000L);
+            PlotCell cell = grid.GetCell(0, 0);
+            Assert.AreEqual(0.5f, cell.GrowthProgress, 0.001f);
+            Assert.IsFalse(cell.IsMature);
+            Assert.AreEqual(SoilState.Tilled, cell.Soil, "rollover still dries the soil");
+        }
+
+        [Test]
+        public void CatchUp_ManyEvaluations_EqualOneEvaluation()
+        {
+            var often = PlantWateredEmberroot(1, 0);
+            var once = PlantWateredEmberroot(1, 0);
+
+            for (int s = 60; s <= 600; s += 60) often.CatchUpAll(1, BaseTimeMs + s * 1000L);   // 10 phase/interaction checks
+            once.CatchUpAll(1, BaseTimeMs + 600_000L);
+
+            Assert.AreEqual(once.GetCell(1, 0).GrowthProgress, often.GetCell(1, 0).GrowthProgress, 0.0001f);
+            Assert.AreEqual(0.5f, often.GetCell(1, 0).GrowthProgress, 0.001f, "was 1.0: each evaluation had its own cap");
+
+            // Same for a partial window: 3 x 50s == 150s once.
+            var a = PlantWateredEmberroot(2, 0);
+            var b = PlantWateredEmberroot(2, 0);
+            a.CatchUpAll(1, BaseTimeMs + 50_000L);
+            a.CatchUpAll(1, BaseTimeMs + 100_000L);
+            a.CatchUpAll(1, BaseTimeMs + 150_000L);
+            b.CatchUpAll(1, BaseTimeMs + 150_000L);
+            Assert.AreEqual(b.GetCell(2, 0).GrowthProgress, a.GetCell(2, 0).GrowthProgress, 0.0001f);
+            Assert.AreEqual(150f / 420f, a.GetCell(2, 0).GrowthProgress, 0.001f);
+        }
+
+        [Test]
+        public void CatchUp_AfterLoadFromSaveData_DoesNotRegrantTheSameWatering()
+        {
+            var grid = PlantWateredEmberroot(3, 0);
+            grid.CatchUpAll(1, BaseTimeMs + 300_000L);   // 0.5 granted, soil still watered
+
+            var save = new FarmSaveData { savedAtUnixMs = BaseTimeMs + 300_000L };
+            grid.WriteToSaveData(save.plots);
+            var restored = new ChunkedFarmGrid();
+            restored.LoadFromSaveData(JsonUtility.FromJson<FarmSaveData>(JsonUtility.ToJson(save)).plots);
+
+            // Relaunch the next day: the same watering already granted its step.
+            restored.CatchUpAll(2, BaseTimeMs + 90_000_000L);
+            Assert.AreEqual(0.5f, restored.GetCell(3, 0).GrowthProgress, 0.001f);
+            Assert.IsFalse(restored.GetCell(3, 0).IsMature);
+
+            // Watering again after the reload still completes the crop.
+            Assert.IsTrue(restored.Water(3, 0, 2, BaseTimeMs + 90_000_000L));
+            restored.CatchUpAll(3, BaseTimeMs + 90_001_000L);
+            Assert.IsTrue(restored.GetCell(3, 0).IsMature);
+        }
+
+        [Test]
+        public void V1PlotWithoutWateringWindow_LoadsAndGrowsFromItsLastEvaluation()
+        {
+            // A v1 save written before #33: no waterDay/waterUnixMs/waterGain, no cloudBaselineAt.
+            string v1Json = "{\"version\":1,\"savedAtUnixMs\":" + BaseTimeMs + ",\"lastDay\":1,\"inventory\":{\"version\":1,\"gold\":30}," +
+                "\"plots\":[{\"x\":0,\"y\":0,\"soil\":2,\"cropId\":\"" + ItemCatalog.CropEmberroot + "\",\"growth\":0.2,\"lastDay\":1,\"lastUnixMs\":" + BaseTimeMs + "}]}";
+            var v1 = JsonUtility.FromJson<FarmSaveData>(v1Json);
+            Assert.AreEqual(1, v1.version);
+            Assert.AreEqual(0L, v1.cloudBaselineAt, "v1 saves load as never synced");
+
+            var grid = new ChunkedFarmGrid();
+            grid.LoadFromSaveData(v1.plots);
+            PlotCell loaded = grid.GetCell(0, 0);
+            Assert.AreEqual(SoilState.Watered, loaded.Soil);
+            Assert.AreEqual(BaseTimeMs, loaded.WateredUnixMs, "window starts at the last evaluation");
+
+            grid.CatchUpAll(1, BaseTimeMs + 420_000L);
+            grid.CatchUpAll(2, BaseTimeMs + 421_000L);
+            Assert.AreEqual(0.7f, grid.GetCell(0, 0).GrowthProgress, 0.001f, "0.2 + one capped step (0.5), once");
+        }
+
+        [Test]
+        public void FarmSaveData_JsonRoundTrip_PreservesInventoryPlotsWateringAndBaseline()
+        {
+            var grid = PlantWateredEmberroot(4, 1);
+            grid.CatchUpAll(1, BaseTimeMs + 105_000L);   // 0.25 granted
+            var inv = new InventoryState(seedStarterKit: true);
+            inv.AddGold(17);
+            inv.AddItem(ItemCatalog.HerbMoonmint, 3);
+
+            var save = new FarmSaveData
+            {
+                savedAtUnixMs = BaseTimeMs + 105_000L,
+                cloudBaselineAt = BaseTimeMs,
+                lastDay = 1,
+                inventory = inv.ToSaveData()
+            };
+            grid.WriteToSaveData(save.plots);
+
+            var back = JsonUtility.FromJson<FarmSaveData>(JsonUtility.ToJson(save));
+            Assert.AreEqual(FarmSaveData.CurrentVersion, back.version);
+            Assert.AreEqual(BaseTimeMs + 105_000L, back.savedAtUnixMs);
+            Assert.AreEqual(BaseTimeMs, back.cloudBaselineAt);
+
+            var inv2 = new InventoryState(seedStarterKit: false);
+            inv2.LoadFrom(back.inventory);
+            Assert.AreEqual(inv.Gold, inv2.Gold);
+            Assert.AreEqual(3, inv2.GetCount(ItemCatalog.HerbMoonmint));
+
+            var grid2 = new ChunkedFarmGrid();
+            grid2.LoadFromSaveData(back.plots);
+            PlotCell a = grid.GetCell(4, 1), b = grid2.GetCell(4, 1);
+            Assert.AreEqual(a.Soil, b.Soil);
+            Assert.AreEqual(a.CropId, b.CropId);
+            Assert.AreEqual(a.GrowthProgress, b.GrowthProgress, 0.0001f);
+            Assert.AreEqual(a.WateredDay, b.WateredDay);
+            Assert.AreEqual(a.WateredUnixMs, b.WateredUnixMs);
+            Assert.AreEqual(a.WateredGain, b.WateredGain, 0.0001f);
+        }
     }
 }

@@ -285,5 +285,30 @@ namespace ProjectFrontier.Social.Tests
             var tieB = new SocialSaveData { savedAtUnixMs = 100, day = 4 };
             Assert.AreSame(tieB, SocialSaveData.PickNewest(tieA, tieB));
         }
+
+        [Test]
+        public void SocialSaveData_CarriesCloudBaseline_AndOlderSavesLoadAsNeverSynced()
+        {
+            var s = new SocialState();
+            s.ApplyDelta("mira", new AxisDeltas(3, 2, 1), DeltaSource.LlmTurn);
+            SocialSaveData save = s.ToSaveData(savedAtUnixMs: 2_000, cloudBaselineAt: 1_500);
+            Assert.AreEqual(SocialState.CurrentSaveVersion, save.version);
+
+            var back = JsonUtility.FromJson<SocialSaveData>(JsonUtility.ToJson(save));
+            Assert.AreEqual(2_000, back.savedAtUnixMs);
+            Assert.AreEqual(1_500, back.cloudBaselineAt);
+            var restored = new SocialState();
+            restored.LoadFrom(back);
+            Assert.AreEqual(3, restored.Get("mira").Trust);
+
+            // A v2 save (before #33) has no baseline: loads as 0 = never synced, relationships intact.
+            var v2 = JsonUtility.FromJson<SocialSaveData>(
+                "{\"version\":2,\"day\":4,\"savedAtUnixMs\":900,\"relationships\":[{\"npcId\":\"bram\",\"trust\":7,\"affection\":1,\"respect\":2,\"state\":1}]}");
+            Assert.AreEqual(0L, v2.cloudBaselineAt);
+            var old = new SocialState();
+            old.LoadFrom(v2);
+            Assert.AreEqual(4, old.Day);
+            Assert.AreEqual(7, old.Get("bram").Trust);
+        }
     }
 }

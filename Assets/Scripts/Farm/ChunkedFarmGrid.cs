@@ -38,6 +38,11 @@ namespace ProjectFrontier.Farm
         public float GrowthProgress;
         public int LastEvaluatedDay;
         public long LastEvaluatedUnixMs;
+        /// <summary>Day / time of the current watering (#33): growth is measured from here, not from the last evaluation.</summary>
+        public int WateredDay;
+        public long WateredUnixMs;
+        /// <summary>Growth already granted by the current watering, so re-evaluating never grants it twice (#33).</summary>
+        public float WateredGain;
 
         public bool HasCrop => !string.IsNullOrEmpty(CropId);
         public bool IsMature => HasCrop && GrowthProgress >= 1f;
@@ -83,13 +88,21 @@ namespace ProjectFrontier.Farm
         public float growth;
         public int lastDay;
         public long lastUnixMs;
+        // v2 (#33): current watering window. Missing in v1 saves (0): a watered plot starts its window at lastDay/lastUnixMs.
+        public int waterDay;
+        public long waterUnixMs;
+        public float waterGain;
     }
 
     [Serializable]
     public sealed class FarmSaveData
     {
-        public int version = 1;
+        public const int CurrentVersion = 2;
+
+        public int version = CurrentVersion;
         public long savedAtUnixMs;
+        /// <summary>savedAt of the cloud copy this device last adopted or pushed (0 = never synced; v1 saves load as 0). #33</summary>
+        public long cloudBaselineAt;
         public int lastDay;
         public InventorySaveData inventory = new InventorySaveData();
         public List<PlotSaveEntry> plots = new List<PlotSaveEntry>();
@@ -203,6 +216,7 @@ namespace ProjectFrontier.Farm
             cell.GrowthProgress = 0f;
             cell.LastEvaluatedDay = Math.Max(1, currentDay);
             cell.LastEvaluatedUnixMs = nowUnixMs;
+            if (cell.Soil == SoilState.Watered) StartWatering(ref cell, currentDay, nowUnixMs);   // time before planting doesn't count
             PlotChanged?.Invoke(gx, gy, cell);
             return true;
         }
@@ -218,8 +232,32 @@ namespace ProjectFrontier.Farm
             cell.Soil = SoilState.Watered;
             cell.LastEvaluatedDay = Math.Max(1, currentDay);
             cell.LastEvaluatedUnixMs = nowUnixMs;
+            StartWatering(ref cell, currentDay, nowUnixMs);
             PlotChanged?.Invoke(gx, gy, cell);
             return true;
+        }
+
+        private static void StartWatering(ref PlotCell cell, int currentDay, long nowUnixMs)
+        {
+            cell.WateredDay = Math.Max(1, currentDay);
+            cell.WateredUnixMs = nowUnixMs;
+            cell.WateredGain = 0f;
+        }
+
+        /// <summary>
+        /// Total growth one watering grants after <paramref name="daysSinceWatering"/> day rollovers and
+        /// <paramref name="secondsSinceWatering"/> of real time (#33): one day-step, or real elapsed time, whichever is
+        /// larger, capped at one day-step for multi-day crops. Measured from the watering, so it does not depend on how
+        /// many times the plot was evaluated in between.
+        /// </summary>
+        public static float WateringGrowth(CropDef crop, int daysSinceWatering, double secondsSinceWatering)
+        {
+            if (crop == null) return 0f;
+            float step = 1f / crop.DaysToGrow;
+            float dayGain = daysSinceWatering > 0 ? step : 0f;
+            float timeGain = secondsSinceWatering > 0.0 ? (float)(secondsSinceWatering / crop.OfflineGrowSeconds) : 0f;
+            float cap = crop.DaysToGrow > 1 ? step : 1f;
+            return Math.Min(cap, Math.Max(dayGain, timeGain));
         }
 
         public bool Harvest(int gx, int gy, InventoryState inventory, int currentDay, long nowUnixMs, out string harvestedItemId, out int yield)
@@ -380,14 +418,19 @@ namespace ProjectFrontier.Farm
                     CropDef crop = ItemCatalog.GetCrop(cell.CropId);
                     if (crop != null)
                     {
-                        // Watered soil fuels at most 1 day-step of overnight growth per watering,
-                        // OR real-world offline elapsed time, whichever is larger.
-                        float dayGain = dayDelta > 0 ? (1f / crop.DaysToGrow) : 0f;
-                        float timeGain = elapsedSec > 0.0 ? (float)(elapsedSec / crop.OfflineGrowSeconds) : 0f;
-                        // Cap single-watering offline gain to one day-step for multi-day crops so
-                        // a 2-day crop still benefits from watering again unless fully grown.
-                        float maxWateredGain = crop.DaysToGrow > 1 ? Math.Max(dayGain, Math.Min(timeGain, 1f / crop.DaysToGrow)) : Math.Max(dayGain, timeGain);
-                        cell.GrowthProgress = Mathf.Clamp01(cell.GrowthProgress + maxWateredGain);
+                        // Cap per watering, not per evaluation (#33): compute this watering's total growth so far and
+                        // grant only the part not granted yet. N evaluations of the same elapsed time == one evaluation.
+                        if (cell.WateredDay <= 0) cell.WateredDay = prevDay;
+                        if (cell.WateredUnixMs <= 0) cell.WateredUnixMs = prevMs;
+                        int daysSinceWatering = Math.Max(0, clampedDay - cell.WateredDay);
+                        double secondsSinceWatering = nowUnixMs > cell.WateredUnixMs ? (nowUnixMs - cell.WateredUnixMs) / 1000.0 : 0.0;
+                        float total = WateringGrowth(crop, daysSinceWatering, secondsSinceWatering);
+                        float add = total - cell.WateredGain;
+                        if (add > 0f)
+                        {
+                            cell.GrowthProgress = Mathf.Clamp01(cell.GrowthProgress + add);
+                            cell.WateredGain = total;
+                        }
                     }
                 }
 
@@ -428,7 +471,10 @@ namespace ProjectFrontier.Farm
                         cropId = cell.CropId,
                         growth = cell.GrowthProgress,
                         lastDay = cell.LastEvaluatedDay,
-                        lastUnixMs = cell.LastEvaluatedUnixMs
+                        lastUnixMs = cell.LastEvaluatedUnixMs,
+                        waterDay = cell.WateredDay,
+                        waterUnixMs = cell.WateredUnixMs,
+                        waterGain = cell.WateredGain
                     });
                 }
             }
@@ -444,14 +490,25 @@ namespace ProjectFrontier.Farm
                 if (e == null || !InBounds(e.x, e.y)) continue;
                 FarmChunk chunk = GetOrCreateChunk(e.x, e.y);
                 int idx = FarmChunk.LocalIndex(e.x % FarmChunk.Size, e.y % FarmChunk.Size);
-                chunk.Cells[idx] = new PlotCell
+                var cell = new PlotCell
                 {
                     Soil = (SoilState)Mathf.Clamp(e.soil, 0, 2),
                     CropId = !string.IsNullOrEmpty(e.cropId) && ItemCatalog.GetCrop(e.cropId) != null ? e.cropId : null,
                     GrowthProgress = Mathf.Clamp01(e.growth),
                     LastEvaluatedDay = Math.Max(1, e.lastDay),
-                    LastEvaluatedUnixMs = Math.Max(0L, e.lastUnixMs)
+                    LastEvaluatedUnixMs = Math.Max(0L, e.lastUnixMs),
+                    WateredDay = Math.Max(0, e.waterDay),
+                    WateredUnixMs = Math.Max(0L, e.waterUnixMs),
+                    WateredGain = Mathf.Clamp01(e.waterGain)
                 };
+                // v1 save (no watering window): start it at the last evaluation, with nothing granted yet.
+                if (cell.Soil == SoilState.Watered && cell.WateredUnixMs <= 0)
+                {
+                    cell.WateredDay = cell.LastEvaluatedDay;
+                    cell.WateredUnixMs = cell.LastEvaluatedUnixMs;
+                    cell.WateredGain = 0f;
+                }
+                chunk.Cells[idx] = cell;
             }
         }
 

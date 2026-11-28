@@ -51,6 +51,7 @@ namespace ProjectFrontier
         private string _localPath;
         private bool _dirty;
         private long _localSavedAt;
+        private long _cloudBaselineAt;
         private CloudSyncGate<SocialSaveData> _cloud;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -71,7 +72,8 @@ namespace ProjectFrontier
             SocialSaveData local = ReadLocal();
             State.LoadFrom(local);
             _localSavedAt = local?.savedAtUnixMs ?? 0;
-            _cloud = CreateCloudGate(_localSavedAt);
+            _cloudBaselineAt = Math.Max(0L, local?.cloudBaselineAt ?? 0);   // pre-#33 saves: 0 = never synced
+            _cloud = CreateCloudGate(_localSavedAt, _cloudBaselineAt);
             State.RelationshipChanged += HandleRelationshipChanged;
         }
 
@@ -221,7 +223,7 @@ namespace ProjectFrontier
         /// </summary>
         public void SaveNow(bool forceCloud)
         {
-            SocialSaveData snapshot = State.ToSaveData(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+            SocialSaveData snapshot = State.ToSaveData(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), _cloudBaselineAt);
             WriteLocal(snapshot);
             _localSavedAt = snapshot.savedAtUnixMs;
             _dirty = false;
@@ -232,11 +234,11 @@ namespace ProjectFrontier
         public CloudSyncGate<SocialSaveData> CloudGate => _cloud;
         public bool IsCloudReconciled => _cloud != null && _cloud.IsReconciled;
 
-        private CloudSyncGate<SocialSaveData> CreateCloudGate(long startupLocalSavedAt) =>
+        private CloudSyncGate<SocialSaveData> CreateCloudGate(long startupLocalSavedAt, long startupBaselineAt) =>
             new CloudSyncGate<SocialSaveData>("Social",
                 () => PlayerSave.TryLoadAsync<SocialSaveData>(CloudKey),
                 data => PlayerSave.SaveAsync(CloudKey, data),
-                () => State.ToSaveData(_localSavedAt),
+                () => State.ToSaveData(_localSavedAt, _cloudBaselineAt),
                 data => data.savedAtUnixMs,
                 AdoptCloud,
                 LiveOpsAllowsWrites,
@@ -244,12 +246,29 @@ namespace ProjectFrontier
                 startupLocalSavedAt,
                 cloudSaveIntervalSeconds,
                 () => this != null,
-                msg => Debug.LogWarning(msg));
+                msg => Debug.LogWarning(msg),
+                startupBaselineAt,
+                HandleCloudBaselineChanged);
 
-        /// <summary>The cloud copy is newer than the save this device booted from: load it (#48, same rule as Guild).</summary>
+        /// <summary>
+        /// Persists the new cloud baseline in the local save right away (#33). Unsaved changes are saved with a new
+        /// stamp (they differ from the cloud copy); otherwise the file is rewritten with its existing stamp.
+        /// </summary>
+        private void HandleCloudBaselineChanged(long baselineAt)
+        {
+            _cloudBaselineAt = baselineAt;
+            long stamp = _dirty ? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() : _localSavedAt;
+            WriteLocal(State.ToSaveData(stamp, _cloudBaselineAt));
+            _localSavedAt = stamp;
+            _dirty = false;
+        }
+
+        /// <summary>The cloud copy changed since this device last synced: load it (#33 baseline rule).</summary>
         private void AdoptCloud(SocialSaveData cloud)
         {
             State.LoadFrom(cloud);
+            cloud.cloudBaselineAt = cloud.savedAtUnixMs;
+            _cloudBaselineAt = cloud.savedAtUnixMs;
             WriteLocal(cloud);
             _localSavedAt = cloud.savedAtUnixMs;
             _dirty = false;
