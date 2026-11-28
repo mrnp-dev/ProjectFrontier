@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using ProjectFrontier.Farm;
 using ProjectFrontier.Guild;
 using ProjectFrontier.Llm;
+using ProjectFrontier.Net;
 using ProjectFrontier.Social;
 using UnityEngine;
 
@@ -27,11 +28,13 @@ namespace ProjectFrontier
         public float cloudSaveIntervalSeconds = 30f;
 
         public GuildState State { get; private set; }
-        public string LastSaveStatus { get; private set; } = "Local cache";
+        public string LastSaveStatus => _cloud != null ? _cloud.LastStatus : "Local cache";
         public string LastFlavorSource { get; private set; } = "STATIC";
         public bool IsFetchingFlavor => _flavorFetches > 0;
-        public bool IsCloudReconciled => _reconciled;
-        public bool HasPendingCloudSave => _cloudPending;
+        public bool IsCloudReconciled => _cloud != null && _cloud.IsReconciled;
+        public bool HasPendingCloudSave => _cloud != null && _cloud.HasPendingWrite;
+        /// <summary>Read-before-write cloud gate for the "guild" slot (shared with Farm/Social since #33).</summary>
+        public CloudSyncGate<GuildSaveData> CloudGate => _cloud;
 
         public int CurrentDay => FrontierDayCycleManager.Instance != null
             ? FrontierDayCycleManager.Instance.CurrentDay
@@ -47,14 +50,8 @@ namespace ProjectFrontier
         private string _localPath;
         private bool _dirty;
         private long _localSavedAt;
-        private float _lastCloudSaveTime = -999f;
-        private bool _cloudSaveInFlight;
-        private bool _cloudPending;            // a cloud write is owed (failed, skipped, or requested mid-flight)
-        private bool _reconciled;              // cloud writes are blocked until the cloud copy has been read
-        private bool _reconcileInFlight;
-        private bool _actedBeforeReconcile;    // player progress made before reconcile finished
-        private long _startupLocalSavedAt;     // timestamp of the local save we booted from
-        private float _lastReconcileAttempt = -999f;
+        private long _cloudBaselineAt;
+        private CloudSyncGate<GuildSaveData> _cloud;
         private int _flavorFetches;
         private readonly HashSet<string> _flavorFailed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private int _lastSeenLanterns;
@@ -81,8 +78,9 @@ namespace ProjectFrontier
             {
                 State.LoadFrom(local, CurrentDay);
                 _localSavedAt = local.savedAtUnixMs;
-                _startupLocalSavedAt = local.savedAtUnixMs;
+                _cloudBaselineAt = Math.Max(0L, local.cloudBaselineAt);   // v1 saves: 0 = never synced (#33)
             }
+            _cloud = CreateCloudGate(_localSavedAt, _cloudBaselineAt);
             State.Changed += HandleStateChanged;
             State.RankChanged += HandleRankChanged;
         }
@@ -118,23 +116,11 @@ namespace ProjectFrontier
 
             State.RefreshBoardForDay(CurrentDay);
             _ = RefreshBoardFlavorAsync();
-            await ReconcileWithCloudAsync();
+            await _cloud.ReconcileAsync();   // retried from Update until a read succeeds
         }
 
-        private void Update()
-        {
-            // Cheap bool checks; retries a failed/skipped cloud write or an unfinished reconcile on the interval.
-            if (!_cloudPending && _reconciled) return;
-            float now = Time.realtimeSinceStartup;
-            if (!_reconciled)
-            {
-                if (!_reconcileInFlight && now - _lastReconcileAttempt >= cloudSaveIntervalSeconds)
-                    _ = ReconcileWithCloudAsync();
-                return;
-            }
-            if (!_cloudSaveInFlight && now - _lastCloudSaveTime >= cloudSaveIntervalSeconds)
-                _ = PumpCloudSavesAsync();
-        }
+        // Cheap bool checks; retries an unfinished reconcile, then a pending cloud write, on their intervals.
+        private void Update() => _cloud?.Tick();
 
         private void OnDestroy()
         {
@@ -426,135 +412,69 @@ namespace ProjectFrontier
 
         // ------------------------------------------------------------------ persistence
 
-        private void MarkPlayerProgress()
-        {
-            _dirty = true;
-            if (!_reconciled) _actedBeforeReconcile = true;
-        }
+        private void MarkPlayerProgress() => _dirty = true;
 
         /// <summary>
-        /// Writes the local file synchronously (source of truth) and, when due, queues a cloud write.
-        /// Cloud writes never block the main thread and are never dropped: failures and requests made
-        /// while a write is in flight leave <see cref="_cloudPending"/> set and are retried.
+        /// Writes the local file synchronously (source of truth on this device) and asks the shared cloud gate for a
+        /// write. The gate blocks cloud writes until the cloud copy has been read and reconciled against this device's
+        /// cloud baseline (#33), never drops a write, and retries failures on the interval without blocking.
         /// </summary>
         public void SaveNow(bool forceCloud)
         {
             if (State == null || string.IsNullOrEmpty(_localPath)) return;
-            GuildSaveData snapshot = State.ToSaveData(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+            GuildSaveData snapshot = State.ToSaveData(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), _cloudBaselineAt);
             WriteLocal(snapshot);
             _localSavedAt = snapshot.savedAtUnixMs;
             _dirty = false;
-
-            bool due = forceCloud || _cloudPending || Time.realtimeSinceStartup - _lastCloudSaveTime >= cloudSaveIntervalSeconds;
-            if (!due) return;
-            _cloudPending = true;
-            if (_reconciled && !_cloudSaveInFlight) _ = PumpCloudSavesAsync();
-            // Not reconciled yet: stays pending; reconcile pushes it once the cloud copy has been read.
+            _cloud?.RequestWrite(forceCloud);
         }
 
-        private async Task PumpCloudSavesAsync()
+        private CloudSyncGate<GuildSaveData> CreateCloudGate(long startupLocalSavedAt, long startupBaselineAt) =>
+            new CloudSyncGate<GuildSaveData>("Guild",
+                () => PlayerSave.TryLoadAsync<GuildSaveData>(CloudKey),
+                data => PlayerSave.SaveAsync(CloudKey, data),
+                () => State.ToSaveData(_localSavedAt, _cloudBaselineAt),
+                data => data.savedAtUnixMs,
+                AdoptCloud,
+                LiveOpsAllowsWrites,
+                () => Time.realtimeSinceStartup,
+                startupLocalSavedAt,
+                cloudSaveIntervalSeconds,
+                () => this != null && State != null,
+                msg => Debug.LogWarning(msg),
+                startupBaselineAt,
+                HandleCloudBaselineChanged);
+
+        /// <summary>
+        /// Persists the new cloud baseline in the local save right away (#33). Unsaved changes are saved with a new
+        /// stamp (they differ from the cloud copy); otherwise the file is rewritten with its existing stamp.
+        /// </summary>
+        private void HandleCloudBaselineChanged(long baselineAt)
         {
-            if (_cloudSaveInFlight || !_reconciled) return;
-            _cloudSaveInFlight = true;
-            try
-            {
-                // Loop so a save requested mid-flight (e.g. pause/quit) runs as a trailing write.
-                while (_cloudPending && this != null && State != null)
-                {
-                    if (!LiveOpsAllowsWrites())
-                    {
-                        _lastCloudSaveTime = Time.realtimeSinceStartup;   // stays pending; retry on the interval
-                        break;
-                    }
-                    _cloudPending = false;
-                    _lastCloudSaveTime = Time.realtimeSinceStartup;
-                    GuildSaveData snapshot = State.ToSaveData(_localSavedAt);
-                    bool ok;
-                    try
-                    {
-                        ok = await PlayerSave.SaveAsync(CloudKey, snapshot);
-                    }
-                    catch (Exception e)
-                    {
-                        Debug.LogWarning($"[Guild] Cloud save threw: {e.Message}");
-                        ok = false;
-                    }
-                    if (this == null) return;
-                    if (!ok)
-                    {
-                        _cloudPending = true;
-                        LastSaveStatus = "Local cache (cloud retry pending)";
-                        break;
-                    }
-                    LastSaveStatus = "Cloud synced";
-                }
-            }
-            catch (Exception e)
-            {
-                _cloudPending = true;
-                Debug.LogWarning($"[Guild] Cloud save loop failed: {e.Message}");
-            }
-            finally
-            {
-                _cloudSaveInFlight = false;
-            }
+            _cloudBaselineAt = baselineAt;
+            if (State == null || string.IsNullOrEmpty(_localPath)) return;
+            long stamp = _dirty ? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() : _localSavedAt;
+            WriteLocal(State.ToSaveData(stamp, _cloudBaselineAt));
+            _localSavedAt = stamp;
+            _dirty = false;
         }
 
         /// <summary>
-        /// Reads the cloud copy (awaiting sign-in) and applies <see cref="GuildCloudSync.Decide"/>.
-        /// Cloud writes stay blocked until the read succeeds. If the cloud copy is newer than the local save we
-        /// booted from, it is adopted even when the player already acted this session (those actions are dropped),
-        /// so starter or stale local state never overwrites newer cloud progress. Otherwise local is pushed up.
+        /// The cloud copy changed since this device last synced (#33 baseline rule): load it, even if the player already
+        /// acted this session (those actions are dropped), so starter or stale local state never overwrites newer cloud
+        /// progress.
         /// </summary>
-        private async Task ReconcileWithCloudAsync()
+        private void AdoptCloud(GuildSaveData cloud)
         {
-            if (_reconciled || _reconcileInFlight) return;
-            _lastReconcileAttempt = Time.realtimeSinceStartup;   // throttle retries even when LiveOps is off
-            if (FrontierLiveManager.Instance != null && !FrontierLiveManager.Instance.LiveOpsEnabled) return;
-            _reconcileInFlight = true;
-            try
-            {
-                var (ok, found, cloud) = await PlayerSave.TryLoadAsync<GuildSaveData>(CloudKey);
-                if (this == null || State == null) return;
-                bool hasCloud = found && cloud != null;
-
-                GuildReconcileAction action = GuildCloudSync.Decide(
-                    ok, hasCloud, hasCloud ? cloud.savedAtUnixMs : 0, _startupLocalSavedAt, _actedBeforeReconcile);
-
-                switch (action)
-                {
-                    case GuildReconcileAction.Retry:
-                        return;   // _lastReconcileAttempt throttles the Update retry
-                    case GuildReconcileAction.AdoptCloud:
-                        State.LoadFrom(cloud, CurrentDay);
-                        WriteLocal(cloud);
-                        _localSavedAt = cloud.savedAtUnixMs;
-                        _dirty = false;
-                        _cloudPending = false;
-                        _actedBeforeReconcile = false;
-                        LastSaveStatus = "Cloud loaded";
-                        StatusFeedback?.Invoke("Guild progress restored from cloud");
-                        _flavorFailed.Clear();
-                        _ = RefreshBoardFlavorAsync();
-                        break;
-                    case GuildReconcileAction.PushLocal:
-                        _cloudPending = true;
-                        break;
-                    case GuildReconcileAction.InSync:
-                        break;
-                }
-
-                _reconciled = true;
-                if (_cloudPending) _ = PumpCloudSavesAsync();
-            }
-            catch (Exception e)
-            {
-                Debug.LogWarning($"[Guild] Cloud reconcile failed: {e.Message}");
-            }
-            finally
-            {
-                _reconcileInFlight = false;
-            }
+            State.LoadFrom(cloud, CurrentDay);
+            cloud.cloudBaselineAt = cloud.savedAtUnixMs;
+            _cloudBaselineAt = cloud.savedAtUnixMs;
+            WriteLocal(cloud);
+            _localSavedAt = cloud.savedAtUnixMs;
+            _dirty = false;
+            StatusFeedback?.Invoke("Guild progress restored from cloud");
+            _flavorFailed.Clear();
+            _ = RefreshBoardFlavorAsync();
         }
 
         private GuildSaveData ReadLocal()
@@ -579,7 +499,11 @@ namespace ProjectFrontier
             {
                 string dir = Path.GetDirectoryName(_localPath);
                 if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-                File.WriteAllText(_localPath, JsonUtility.ToJson(snapshot));
+                // Write-then-swap (same as Farm/Social) so a crash mid-write never leaves a truncated save.
+                string tmp = _localPath + ".tmp";
+                File.WriteAllText(tmp, JsonUtility.ToJson(snapshot));
+                if (File.Exists(_localPath)) File.Delete(_localPath);
+                File.Move(tmp, _localPath);
             }
             catch (Exception e)
             {

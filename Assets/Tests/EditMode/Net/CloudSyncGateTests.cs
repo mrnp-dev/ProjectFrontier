@@ -46,12 +46,15 @@ namespace ProjectFrontier.Net.Tests
             public readonly List<string> Log = new List<string>();
             public Snap Adopted;
             public int Reads;
+            public long PersistedBaseline;   // what the owner wrote to its local file via baselineChanged
+            public int BaselineCallbacks;
             public TaskCompletionSource<bool> PendingSave;
             public TaskCompletionSource<(bool, bool, Snap)> PendingLoad;
 
-            public CloudSyncGate<Snap> Build(long startupLocalSavedAt, double interval = 30)
+            public CloudSyncGate<Snap> Build(long startupLocalSavedAt, double interval = 30, long baseline = 0)
             {
                 LocalSavedAt = startupLocalSavedAt;
+                PersistedBaseline = baseline;
                 return new CloudSyncGate<Snap>("Test",
                     Load,
                     Save,
@@ -61,7 +64,9 @@ namespace ProjectFrontier.Net.Tests
                     () => LiveOps,
                     () => Now,
                     startupLocalSavedAt,
-                    interval);
+                    interval,
+                    startupBaselineAt: baseline,
+                    baselineChanged: b => { PersistedBaseline = b; BaselineCallbacks++; });
             }
 
             private Task<(bool ok, bool found, Snap value)> Load()
@@ -101,36 +106,64 @@ namespace ProjectFrontier.Net.Tests
             }
         }
 
-        // ------------------------------------------------------------------ Decide (pure rule, mirrors GuildCloudSync)
+        // ------------------------------------------------------------------ Decide (pure baseline rule, #33)
+        // Args: cloudLoadOk, hasCloud, cloudSavedAt, baselineAt, localSavedAt, actedBeforeReconcile
 
         [Test]
         public void Decide_FailedRead_Retries()
         {
-            Assert.AreEqual(CloudReconcileAction.Retry, CloudReconcile.Decide(false, true, 500, 100, true));
+            Assert.AreEqual(CloudReconcileAction.Retry, CloudReconcile.Decide(false, true, 500, 500, 100, true));
         }
 
         [Test]
-        public void Decide_NewerCloud_AdoptedEvenAfterPreReconcileActions()
+        public void Decide_PrReview34Cases()
         {
-            Assert.AreEqual(CloudReconcileAction.AdoptCloud, CloudReconcile.Decide(true, true, 500, 100, false));
-            Assert.AreEqual(CloudReconcileAction.AdoptCloud, CloudReconcile.Decide(true, true, 500, 100, true));
-            Assert.AreEqual(CloudReconcileAction.AdoptCloud, CloudReconcile.Decide(true, true, 500, 0, true), "fresh install, cloud exists");
+            // Never synced (baseline 0) with a newer local wall-clock timestamp: the cloud wins.
+            Assert.AreEqual(CloudReconcileAction.AdoptCloud, CloudReconcile.Decide(true, true, 500, 0, 900, false));
+            // Baseline == cloud and local changed since: push.
+            Assert.AreEqual(CloudReconcileAction.PushLocal, CloudReconcile.Decide(true, true, 500, 500, 900, false));
+            // Cloud newer than the baseline but older than the local timestamp: the cloud still wins.
+            Assert.AreEqual(CloudReconcileAction.AdoptCloud, CloudReconcile.Decide(true, true, 500, 300, 900, false));
         }
 
         [Test]
-        public void Decide_LocalAheadOrNoCloud_Pushes()
+        public void Decide_CloudChanged_AdoptedEvenAfterPreReconcileActions()
         {
-            Assert.AreEqual(CloudReconcileAction.PushLocal, CloudReconcile.Decide(true, true, 100, 500, false));
-            Assert.AreEqual(CloudReconcileAction.PushLocal, CloudReconcile.Decide(true, false, 0, 500, false));
-            Assert.AreEqual(CloudReconcileAction.PushLocal, CloudReconcile.Decide(true, false, 0, 0, true));
-            Assert.AreEqual(CloudReconcileAction.PushLocal, CloudReconcile.Decide(true, true, 100, 100, true));
+            Assert.AreEqual(CloudReconcileAction.AdoptCloud, CloudReconcile.Decide(true, true, 900, 500, 600, true));
+            Assert.AreEqual(CloudReconcileAction.AdoptCloud, CloudReconcile.Decide(true, true, 900, 0, 0, true), "fresh install, cloud exists");
         }
 
         [Test]
-        public void Decide_EqualOrEmpty_InSync()
+        public void Decide_CloudChangedByDeviceWithSlowerClock_StillAdopted()
         {
-            Assert.AreEqual(CloudReconcileAction.InSync, CloudReconcile.Decide(true, true, 100, 100, false));
-            Assert.AreEqual(CloudReconcileAction.InSync, CloudReconcile.Decide(true, false, 0, 0, false));
+            // Another device wrote after our sync, but its clock is behind ours: cloud < baseline. Equality, not order.
+            Assert.AreEqual(CloudReconcileAction.AdoptCloud, CloudReconcile.Decide(true, true, 800, 1000, 1200, false));
+        }
+
+        [Test]
+        public void Decide_CloudUnchangedSinceBaseline_PushesOnlyLocalChanges()
+        {
+            Assert.AreEqual(CloudReconcileAction.InSync, CloudReconcile.Decide(true, true, 500, 500, 500, false));
+            Assert.AreEqual(CloudReconcileAction.PushLocal, CloudReconcile.Decide(true, true, 500, 500, 500, true));
+            Assert.AreEqual(CloudReconcileAction.PushLocal, CloudReconcile.Decide(true, true, 500, 500, 400, false),
+                "a local save stamped by a slower clock is still a change");
+        }
+
+        [Test]
+        public void Decide_PreBaselineSave_IdenticalToCloud_IsInSync()
+        {
+            // v1 save (baseline 0) whose snapshot is exactly the cloud copy: nothing to adopt or push.
+            Assert.AreEqual(CloudReconcileAction.InSync, CloudReconcile.Decide(true, true, 700, 0, 700, false));
+            Assert.AreEqual(CloudReconcileAction.PushLocal, CloudReconcile.Decide(true, true, 700, 0, 700, true));
+        }
+
+        [Test]
+        public void Decide_NoCloud_PushesExistingProgressOnly()
+        {
+            Assert.AreEqual(CloudReconcileAction.PushLocal, CloudReconcile.Decide(true, false, 0, 0, 500, false));
+            Assert.AreEqual(CloudReconcileAction.PushLocal, CloudReconcile.Decide(true, false, 0, 400, 500, false), "cloud slot was cleared");
+            Assert.AreEqual(CloudReconcileAction.PushLocal, CloudReconcile.Decide(true, false, 0, 0, 0, true));
+            Assert.AreEqual(CloudReconcileAction.InSync, CloudReconcile.Decide(true, false, 0, 0, 0, false));
         }
 
         // ------------------------------------------------------------------ the #48 scenario
@@ -180,8 +213,9 @@ namespace ProjectFrontier.Net.Tests
         [Test]
         public void RetrySignIn_LocalAhead_PushesOnlyAfterRead()
         {
+            // Last synced at 50 (baseline); the cloud still holds 50, so local progress since then is pushed.
             var h = new Harness { SignedIn = false, Cloud = new Snap { savedAt = 50, tag = "old-cloud" } };
-            var gate = h.Build(startupLocalSavedAt: 100);
+            var gate = h.Build(startupLocalSavedAt: 100, baseline: 50);
             gate.ReconcileRetrySeconds = 10;
 
             gate.ReconcileAsync().GetAwaiter().GetResult();
@@ -196,6 +230,8 @@ namespace ProjectFrontier.Net.Tests
             Assert.AreEqual(1, h.Writes.Count);
             Assert.AreEqual("played", h.Writes[0].tag);
             Assert.AreEqual(300, h.Writes[0].savedAt);
+            Assert.AreEqual(300, gate.BaselineAt, "a successful push becomes the new baseline");
+            Assert.AreEqual(300, h.PersistedBaseline);
         }
 
         [Test]
@@ -349,6 +385,109 @@ namespace ProjectFrontier.Net.Tests
             gate.Tick();
             Assert.AreEqual(reads, h.Reads);
             CollectionAssert.IsEmpty(h.Writes);
+        }
+
+        // ------------------------------------------------------------------ cross-device baseline scenarios (#33)
+
+        [Test]
+        public void StaleDevice_OfflineLaunchAndQuit_ThenOnlineLaunch_DoesNotOverwriteCloud()
+        {
+            // Device B synced at 500. Device A has since pushed 900. B launches offline, plays nothing, and quits:
+            // the quit save stamps B's old state "now" (2000), which the old wall-clock rule would have pushed.
+            var h = new Harness { SignedIn = false, Cloud = new Snap { savedAt = 900, tag = "device-A" } };
+            var offline = h.Build(startupLocalSavedAt: 500, baseline: 500);
+            offline.ReconcileAsync().GetAwaiter().GetResult();          // offline: read fails
+            h.LocalSave(offline, 2000, "device-B-stale", force: true);  // OnApplicationQuit
+            CollectionAssert.IsEmpty(h.Writes);
+
+            // Next launch, online. B's local file: savedAt 2000, cloudBaselineAt still 500.
+            h.SignedIn = true;
+            var online = h.Build(startupLocalSavedAt: 2000, baseline: h.PersistedBaseline);
+            online.ReconcileAsync().GetAwaiter().GetResult();
+
+            Assert.AreEqual(CloudReconcileAction.AdoptCloud, online.LastAction);
+            Assert.AreEqual("device-A", h.Adopted?.tag);
+            CollectionAssert.IsEmpty(h.Writes, "A's progress in the cloud must survive");
+            Assert.AreEqual(900, online.BaselineAt);
+            Assert.AreEqual(900, h.PersistedBaseline);
+        }
+
+        [Test]
+        public void FreshDevice_OfflineStarterSave_ThenOnline_AdoptsCloudProgress()
+        {
+            var h = new Harness { SignedIn = false, Cloud = new Snap { savedAt = 900, tag = "progress" } };
+            var offline = h.Build(startupLocalSavedAt: 0);
+            offline.ReconcileAsync().GetAwaiter().GetResult();
+            h.LocalSave(offline, 5000, "starter", force: true);   // starter save stamped with a newer wall clock
+
+            h.SignedIn = true;
+            var online = h.Build(startupLocalSavedAt: 5000, baseline: 0);
+            online.ReconcileAsync().GetAwaiter().GetResult();
+
+            Assert.AreEqual(CloudReconcileAction.AdoptCloud, online.LastAction);
+            Assert.AreEqual("progress", h.Adopted?.tag);
+            CollectionAssert.IsEmpty(h.Writes);
+        }
+
+        [Test]
+        public void Baseline_TracksAdoptAndPush_AcrossSessions()
+        {
+            var h = new Harness { SignedIn = true, Cloud = new Snap { savedAt = 900, tag = "A1" } };
+
+            // Session 1 on device B: adopt A's copy, then play and push.
+            var s1 = h.Build(startupLocalSavedAt: 0, interval: 0);
+            s1.ReconcileAsync().GetAwaiter().GetResult();
+            Assert.AreEqual(900, h.PersistedBaseline);
+            h.LocalSave(s1, 1100, "B1", force: true);
+            Assert.AreEqual("B1", h.Cloud.tag);
+            Assert.AreEqual(1100, h.PersistedBaseline);
+
+            // Session 2 on B, nothing changed anywhere: no read-triggered write.
+            int writes = h.Writes.Count;
+            var s2 = h.Build(startupLocalSavedAt: 1100, baseline: h.PersistedBaseline);
+            s2.ReconcileAsync().GetAwaiter().GetResult();
+            Assert.AreEqual(CloudReconcileAction.InSync, s2.LastAction);
+            Assert.AreEqual(writes, h.Writes.Count);
+
+            // Device A writes again (with a clock that is behind B's): B's next session adopts it.
+            h.Cloud = new Snap { savedAt = 1050, tag = "A2" };
+            var s3 = h.Build(startupLocalSavedAt: 1100, baseline: h.PersistedBaseline);
+            s3.ReconcileAsync().GetAwaiter().GetResult();
+            Assert.AreEqual(CloudReconcileAction.AdoptCloud, s3.LastAction);
+            Assert.AreEqual("A2", h.Adopted.tag);
+            Assert.AreEqual(1050, h.PersistedBaseline);
+        }
+
+        [Test]
+        public void SnapshotThatThrows_IsLoggedAndStaysPending_NoEscapingException()
+        {
+            var warnings = new List<string>();
+            int writes = 0;
+            var gate = new CloudSyncGate<Snap>("Test",
+                () => Task.FromResult((true, false, (Snap)null)),
+                s => { writes++; return Task.FromResult(true); },
+                () => throw new InvalidOperationException("bad state"),
+                s => s.savedAt, s => { }, () => true, () => 0, 100, 0, warn: warnings.Add);
+
+            Task reconcile = gate.ReconcileAsync();   // no cloud -> push -> snapshot throws inside the pump
+            Assert.IsTrue(reconcile.IsCompleted);
+            Assert.DoesNotThrow(() => reconcile.GetAwaiter().GetResult());
+            Assert.AreEqual(0, writes);
+            Assert.IsTrue(gate.HasPendingWrite, "the write is still owed");
+            Assert.IsTrue(warnings.Exists(w => w.Contains("bad state")));
+        }
+
+        [Test]
+        public void FailedPush_KeepsOldBaseline()
+        {
+            var h = new Harness { SignedIn = true, Cloud = new Snap { savedAt = 500 }, SaveSucceeds = false };
+            var gate = h.Build(startupLocalSavedAt: 700, baseline: 500);
+            gate.ReconcileAsync().GetAwaiter().GetResult();   // push of 700 fails
+
+            Assert.AreEqual(CloudReconcileAction.PushLocal, gate.LastAction);
+            Assert.IsTrue(gate.HasPendingWrite);
+            Assert.AreEqual(500, gate.BaselineAt, "the cloud still holds 500");
+            Assert.AreEqual(0, h.BaselineCallbacks, "baseline unchanged, nothing to persist");
         }
     }
 }

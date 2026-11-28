@@ -100,8 +100,9 @@ namespace ProjectFrontier.Social
     /// </summary>
     public sealed class SocialState
     {
-        /// <summary>2: adds long-term NPC memories (#42). Version 1 saves load with no memories.</summary>
-        public const int CurrentSaveVersion = 2;
+        /// <summary>2: adds long-term NPC memories (#42). Version 1 saves load with no memories.
+        /// 3: adds <c>cloudBaselineAt</c> (#33). Older saves load with 0 (never synced).</summary>
+        public const int CurrentSaveVersion = 3;
 
         private readonly Dictionary<string, Relationship> _relationships = new Dictionary<string, Relationship>();
         private readonly List<Rumor> _rumors = new List<Rumor>();
@@ -202,9 +203,9 @@ namespace ProjectFrontier.Social
 
         // ------------------------------------------------------------------ persistence
 
-        public SocialSaveData ToSaveData(long savedAtUnixMs)
+        public SocialSaveData ToSaveData(long savedAtUnixMs, long cloudBaselineAt = 0)
         {
-            var data = new SocialSaveData { version = CurrentSaveVersion, day = Day, lastGossipDay = LastGossipDay, savedAtUnixMs = savedAtUnixMs };
+            var data = new SocialSaveData { version = CurrentSaveVersion, day = Day, lastGossipDay = LastGossipDay, savedAtUnixMs = savedAtUnixMs, cloudBaselineAt = Math.Max(0L, cloudBaselineAt) };
             foreach (var rel in _relationships.Values)
             {
                 data.relationships.Add(new RelationshipRecord
@@ -272,6 +273,8 @@ namespace ProjectFrontier.Social
         public int day = 1;
         public int lastGossipDay;
         public long savedAtUnixMs;
+        /// <summary>savedAt of the cloud copy this device last adopted or pushed (0 = never synced). #33</summary>
+        public long cloudBaselineAt;
         public List<RelationshipRecord> relationships = new List<RelationshipRecord>();
         public List<string> metNpcIds = new List<string>();
         public List<Rumor> rumors = new List<Rumor>();

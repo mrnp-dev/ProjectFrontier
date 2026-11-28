@@ -7,6 +7,7 @@ using ProjectFrontier.Farm;
 using ProjectFrontier.Guild;
 using ProjectFrontier.Llm;
 using ProjectFrontier.Social;
+using UnityEngine;
 
 namespace ProjectFrontier.Guild.Tests
 {
@@ -313,26 +314,25 @@ namespace ProjectFrontier.Guild.Tests
         }
 
         [Test]
-        public void CloudReconcile_NewestWins_AndNeverOverwritesUnreadCloud()
+        public void GuildSaveData_JsonRoundTrip_CarriesCloudBaseline_AndV1LoadsAsNeverSynced()
         {
-            // Load failed / not signed in: never write.
-            Assert.AreEqual(GuildReconcileAction.Retry, GuildCloudSync.Decide(false, false, 0, 500, true));
-            // Cloud newer, quiet session (e.g. reinstall): adopt cloud.
-            Assert.AreEqual(GuildReconcileAction.AdoptCloud, GuildCloudSync.Decide(true, true, 900, 0, false));
-            Assert.AreEqual(GuildReconcileAction.AdoptCloud, GuildCloudSync.Decide(true, true, 900, 500, false));
-            // Local newer: push it up.
-            Assert.AreEqual(GuildReconcileAction.PushLocal, GuildCloudSync.Decide(true, true, 500, 900, false));
-            // No cloud yet: push existing local, nothing to do for a pristine install.
-            Assert.AreEqual(GuildReconcileAction.PushLocal, GuildCloudSync.Decide(true, false, 0, 500, false));
-            Assert.AreEqual(GuildReconcileAction.InSync, GuildCloudSync.Decide(true, false, 0, 0, false));
-            // Dirty session on a new/stale device: newer cloud still wins (pre-reconcile actions are dropped).
-            Assert.AreEqual(GuildReconcileAction.AdoptCloud, GuildCloudSync.Decide(true, true, 900, 0, true));
-            Assert.AreEqual(GuildReconcileAction.AdoptCloud, GuildCloudSync.Decide(true, true, 900, 500, true));
-            // Dirty session with no newer cloud: progress is kept and pushed.
-            Assert.AreEqual(GuildReconcileAction.PushLocal, GuildCloudSync.Decide(true, false, 0, 0, true));
-            Assert.AreEqual(GuildReconcileAction.PushLocal, GuildCloudSync.Decide(true, true, 500, 500, true));
-            // Same snapshot: nothing to move.
-            Assert.AreEqual(GuildReconcileAction.InSync, GuildCloudSync.Decide(true, true, 500, 500, false));
+            // The reconcile rule itself moved to the shared CloudReconcile (ProjectFrontier.Net, #33).
+            var state = new GuildState(initialDay: 3);
+            GuildSaveData save = state.ToSaveData(savedAtUnixMs: 1_700_000_000_500L, cloudBaselineAt: 1_700_000_000_000L);
+            Assert.AreEqual(GuildSaveData.CurrentVersion, save.version);
+
+            var restored = JsonUtility.FromJson<GuildSaveData>(JsonUtility.ToJson(save));
+            Assert.AreEqual(1_700_000_000_500L, restored.savedAtUnixMs);
+            Assert.AreEqual(1_700_000_000_000L, restored.cloudBaselineAt);
+
+            // A v1 save (written before #33) has no baseline field: it loads as 0 = never synced, and still loads.
+            const string v1Json = "{\"version\":1,\"savedAtUnixMs\":900,\"guildXp\":40,\"completedCount\":2,\"boardDay\":3}";
+            var v1 = JsonUtility.FromJson<GuildSaveData>(v1Json);
+            Assert.AreEqual(0L, v1.cloudBaselineAt);
+            var loaded = new GuildState(initialDay: 3);
+            loaded.LoadFrom(v1, 3);
+            Assert.AreEqual(40, loaded.GuildXp);
+            Assert.AreEqual(2, loaded.CompletedCount);
         }
     }
 }

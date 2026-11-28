@@ -24,8 +24,13 @@ namespace ProjectFrontier.Guild
     [Serializable]
     public class GuildSaveData
     {
-        public int version = 1;
+        /// <summary>2: adds <c>cloudBaselineAt</c> (#33). Version 1 saves load with 0 (never synced).</summary>
+        public const int CurrentVersion = 2;
+
+        public int version = CurrentVersion;
         public long savedAtUnixMs;
+        /// <summary>savedAt of the cloud copy this device last adopted or pushed (0 = never synced). #33</summary>
+        public long cloudBaselineAt;
         public int guildXp;
         public int completedCount;
         public int abandonedCount;
@@ -484,12 +489,13 @@ namespace ProjectFrontier.Guild
 
         // ------------------------------------------------------------------ persistence
 
-        public GuildSaveData ToSaveData(long savedAtUnixMs)
+        public GuildSaveData ToSaveData(long savedAtUnixMs, long cloudBaselineAt = 0)
         {
             var data = new GuildSaveData
             {
-                version = 1,
+                version = GuildSaveData.CurrentVersion,
                 savedAtUnixMs = savedAtUnixMs,
+                cloudBaselineAt = Math.Max(0L, cloudBaselineAt),
                 guildXp = GuildXp,
                 completedCount = CompletedCount,
                 abandonedCount = AbandonedCount,
