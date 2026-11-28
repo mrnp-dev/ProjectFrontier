@@ -7,7 +7,7 @@ namespace ProjectFrontier
     /// Collectible Frontier Lantern Shard pickup with floating bob, trigger detection, and collector pop.
     /// </summary>
     [RequireComponent(typeof(CircleCollider2D))]
-    public class LanternShardPickup : MonoBehaviour
+    public class LanternShardPickup : MonoBehaviour, IOffscreenAware
     {
         public int shardValue = 1;
         private Vector3 _basePos;
@@ -21,7 +21,11 @@ namespace ProjectFrontier
             var col = GetComponent<CircleCollider2D>();
             col.isTrigger = true;
             col.radius = 0.55f;
+            OffscreenCullable.Ensure(gameObject, 0.8f, isStatic: true);   // #39: the bob pauses off screen
         }
+
+        /// <summary>#39: the bob is purely visual, so skip it off screen. Trigger messages still reach a disabled behaviour.</summary>
+        public void SetOnScreen(bool onScreen) => enabled = onScreen;
 
         private void Update()
         {
