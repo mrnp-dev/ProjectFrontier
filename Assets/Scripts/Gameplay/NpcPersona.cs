@@ -1,4 +1,3 @@
-using System.Text;
 using UnityEngine;
 
 namespace ProjectFrontier
@@ -64,30 +63,7 @@ namespace ProjectFrontier
         /// Compact single-block persona text for the LLM system prompt. Called once per conversation open,
         /// never per frame, so the StringBuilder allocation is acceptable.
         /// </summary>
-        public string ToPromptCard()
-        {
-            var sb = new StringBuilder(512);
-            sb.Append("You are ").Append(displayName).Append(", ").Append(roleTitle).Append(" of Oakhaven.");
-            if (!string.IsNullOrWhiteSpace(personality)) sb.Append(' ').Append(personality.Trim());
-            sb.Append('\n');
-            sb.Append("Speech: ").Append(speechStyle).Append('\n');
-            AppendList(sb, "Knows: ", knowledge);
-            AppendList(sb, "Thinks: ", opinions);
-            AppendList(sb, "Story: ", hooks);
-            return sb.ToString();
-        }
-
-        private static void AppendList(StringBuilder sb, string label, string[] items)
-        {
-            if (items == null) return;
-            bool any = false;
-            foreach (string item in items)
-            {
-                if (string.IsNullOrWhiteSpace(item)) continue;
-                sb.Append(any ? "; " : label).Append(item.Trim());
-                any = true;
-            }
-            if (any) sb.Append('\n');
-        }
+        public string ToPromptCard() =>
+            ProjectFrontier.Llm.PersonaCardFormatter.Build(displayName, roleTitle, personality, speechStyle, knowledge, opinions, hooks);
     }
 }

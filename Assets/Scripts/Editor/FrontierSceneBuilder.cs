@@ -194,7 +194,7 @@ namespace ProjectFrontier.Editor
             playerCol.radius = 0.4f;
             var playerCtrl = playerGo.AddComponent<PlayerController2D>();
 
-            // Build the 5-NPC vertical-slice cast at their home spots (persona cards in Assets/Data/Personas)
+            // Build the 8-NPC vertical-slice cast at their home spots (persona cards in Assets/Data/Personas)
             var npcRoot = new GameObject("Villagers");
             npcRoot.transform.SetParent(worldRoot.transform, false);
             BuildNpc(npcRoot.transform, "Npc_Bram", BramForgeSpot, castBodies[CastLook.Bram], castHeads[CastLook.Bram], foot, shadow, spriteLitMat, spriteUnlitMat,
@@ -207,6 +207,13 @@ namespace ProjectFrontier.Editor
                 NpcPersonaSeeds.Lyra(), grantsBonusShard: false);
             BuildNpc(npcRoot.transform, "Npc_Pip", PipStallSpot, castBodies[CastLook.Pip], castHeads[CastLook.Pip], foot, shadow, spriteLitMat, spriteUnlitMat,
                 NpcPersonaSeeds.Pip(), grantsBonusShard: false);
+            // #36 raid adventurers, placed at their morning schedule slots (NpcScheduleAgent moves them from there).
+            BuildNpc(npcRoot.transform, "Npc_Tobin", MorningSpot("tobin"), castBodies[CastLook.Tobin], castHeads[CastLook.Tobin], foot, shadow, spriteLitMat, spriteUnlitMat,
+                NpcPersonaSeeds.Tobin(), grantsBonusShard: false);
+            BuildNpc(npcRoot.transform, "Npc_Cassian", MorningSpot("cassian"), castBodies[CastLook.Cassian], castHeads[CastLook.Cassian], foot, shadow, spriteLitMat, spriteUnlitMat,
+                NpcPersonaSeeds.Cassian(), grantsBonusShard: false);
+            BuildNpc(npcRoot.transform, "Npc_Greta", MorningSpot("greta"), castBodies[CastLook.Greta], castHeads[CastLook.Greta], foot, shadow, spriteLitMat, spriteUnlitMat,
+                NpcPersonaSeeds.Greta(), grantsBonusShard: false);
 
             // Build 5 Lantern Shard Pickups around the village square
             Vector3[] shardPositions =
@@ -528,6 +535,12 @@ namespace ProjectFrontier.Editor
             motion.rightFootTransform = rFoot.transform;
             motion.scarfTransform = scarfGo != null ? scarfGo.transform : null;
             return root;
+        }
+
+        private static Vector3 MorningSpot(string npcId)
+        {
+            Vector2 p = ProjectFrontier.World.NpcScheduleTable.GetTargetWorldPosition(npcId, ProjectFrontier.World.DayPhase.Morning);
+            return new Vector3(p.x, p.y, 0f);
         }
 
         private static void BuildNpc(Transform parent, string name, Vector3 pos, Sprite body, Sprite head, Sprite foot, Sprite shadow, Material litMat, Material unlitMat,

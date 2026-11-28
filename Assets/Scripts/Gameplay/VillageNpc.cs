@@ -65,6 +65,9 @@ namespace ProjectFrontier
             "aldric" => FrontierPalette.GuildNavy,
             "lyra" => FrontierPalette.RivalViolet,
             "pip" => FrontierPalette.HerbOlive,
+            "tobin" => FrontierPalette.CowardMustard,
+            "cassian" => FrontierPalette.DuelistCrimson,
+            "greta" => FrontierPalette.VeteranMoss,
             _ => FrontierPalette.HearthGold
         };
 

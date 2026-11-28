@@ -317,6 +317,9 @@ namespace ProjectFrontier.Guild
                 "aldric" => "Captain Aldric",
                 "lyra" => "Lyra",
                 "pip" => "Pip",
+                "tobin" => "Tobin",
+                "cassian" => "Cassian",
+                "greta" => "Greta",
                 _ => npcId
             };
         }

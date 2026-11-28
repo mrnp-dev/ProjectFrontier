@@ -70,7 +70,7 @@ namespace ProjectFrontier.Llm
         /// </summary>
         private static readonly (string[] keys, string[] lines)[] Topics =
         {
-            (new[] { "villager", "other folk", "neighbo", "bram", "mira", "aldric", "lyra", "pip", "everyone" }, new[]
+            (new[] { "villager", "other folk", "neighbo", "bram", "mira", "aldric", "lyra", "pip", "tobin", "cassian", "greta", "everyone" }, new[]
             {
                 "Folk here mean well, mostly. Bram's gruff, Mira hears everything, Pip talks to his plants.",
                 "Small village, long memories. Treat people fair and they'll do the same.",

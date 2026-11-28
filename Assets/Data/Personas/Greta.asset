@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9b851f6b7e8686c978d20b651fb192a6, type: 3}
+  m_Name: Greta
+  m_EditorClassIdentifier: Assembly-CSharp::ProjectFrontier.NpcPersona
+  npcId: greta
+  displayName: Greta
+  roleTitle: Old Shieldbearer
+  homeSpot: 2
+  gameplayTieIn: 'Raid adventurer (the Steady Veteran): calm and dependable, low
+    damage.'
+  personality: Calm veteran of thirty raids. Hard to rattle, slow to praise; holds
+    the line while others strike.
+  speechStyle: Dry, few words, soldier's sayings. Calls you 'young one'.
+  knowledge:
+  - you hold the shield wall; old arm, unbroken guard
+  - lost an eye in the Ashford raid; won't discuss it
+  - likes strong tea, honest work; hates bragging, panic
+  opinions:
+  - Aldric your old comrade
+  - Tobin good aim, no nerve yet
+  - Cassian will get someone killed
+  hooks:
+  - Steadies frightened fighters in the raid
+  - Respects those who honor the old guard
+  greetingLines:
+  - Young one. Keep your boots dry and your guard up.
+  - Shards before dusk. Light wins more fights than steel.
+  starterQuickReplies:
+  - Tell me about your old raids.
+  - Any advice for the coming raid?
+  - How did you lose your eye?

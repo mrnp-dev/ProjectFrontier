@@ -39,6 +39,14 @@ namespace ProjectFrontier
         public static readonly Color HerbOlive      = Hex("#7A8F3A"); // Pip's robe, stall awning
         public static readonly Color SandyHair      = Hex("#C9A35A"); // Pip's hair
 
+        // #36 raid adventurers
+        public static readonly Color CowardMustard  = Hex("#C49A2C"); // Tobin's padded gambeson
+        public static readonly Color CurlyBrown     = Hex("#6B4A2E"); // Tobin's hair
+        public static readonly Color DuelistCrimson = Hex("#B23A48"); // Cassian's cape & doublet
+        public static readonly Color GoldenCurls    = Hex("#E8C15A"); // Cassian's hair
+        public static readonly Color VeteranMoss    = Hex("#4F6B4C"); // Greta's cloak
+        public static readonly Color AshGrey        = Hex("#B9B6AE"); // Greta's braid
+
         public static Color WithAlpha(Color c, float a) => new Color(c.r, c.g, c.b, a);
 
         private static Color Hex(string hex)

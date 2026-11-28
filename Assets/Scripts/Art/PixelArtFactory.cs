@@ -4,7 +4,7 @@ using UnityEngine;
 namespace ProjectFrontier
 {
     /// <summary>Signature look for each vertical-slice villager sprite.</summary>
-    public enum CastLook { Bram, Mira, Aldric, Lyra, Pip }
+    public enum CastLook { Bram, Mira, Aldric, Lyra, Pip, Tobin, Cassian, Greta }
 
     /// <summary>Building variants sharing the 48x44 cottage frame.</summary>
     public enum BuildingStyle { Cottage, Forge, Tavern, GuildHall }
@@ -238,6 +238,53 @@ namespace ProjectFrontier
                         SetPx(px, w, h, 9, 10, FrontierPalette.HearthGold);
                         SetPx(px, w, h, 10, 9, FrontierPalette.CreamParchment);
                         break;
+
+                    case CastLook.Tobin:
+                        // #36 the Coward: oversized dented pot helm slipping over his brows, brown curls poking out,
+                        // worried brows, small "o" mouth and a sweat drop
+                        Color potBrim = Color.Lerp(FrontierPalette.SteelPlate, FrontierPalette.InkDark, 0.3f);
+                        FillRect(px, w, h, 2, 6, 10, 3, FrontierPalette.SteelPlate);
+                        FillRect(px, w, h, 3, 9, 8, 1, FrontierPalette.SteelPlate);
+                        FillRect(px, w, h, 2, 6, 10, 1, potBrim);
+                        SetPx(px, w, h, 8, 8, potBrim);                                    // dent
+                        FillRect(px, w, h, 3, 4, 1, 2, FrontierPalette.CurlyBrown);
+                        FillRect(px, w, h, 10, 4, 1, 2, FrontierPalette.CurlyBrown);
+                        SetPx(px, w, h, 4, 5, FrontierPalette.TimberDark);
+                        SetPx(px, w, h, 9, 5, FrontierPalette.TimberDark);
+                        SetPx(px, w, h, 7, 2, FrontierPalette.InkDark);
+                        SetPx(px, w, h, 11, 3, FrontierPalette.CreamParchment);           // sweat drop
+                        break;
+
+                    case CastLook.Cassian:
+                        // #36 the Show-off: wide crimson hat with gold band and white plume, golden curls,
+                        // thin moustache and a toothy grin
+                        FillRect(px, w, h, 3, 6, 8, 2, FrontierPalette.GoldenCurls);
+                        FillRect(px, w, h, 3, 3, 1, 3, FrontierPalette.GoldenCurls);
+                        FillRect(px, w, h, 10, 3, 1, 3, FrontierPalette.GoldenCurls);
+                        FillRect(px, w, h, 1, 8, 12, 1, FrontierPalette.DuelistCrimson);
+                        FillRect(px, w, h, 4, 9, 6, 2, FrontierPalette.DuelistCrimson);
+                        FillRect(px, w, h, 4, 9, 6, 1, FrontierPalette.HearthGold);
+                        SetPx(px, w, h, 10, 10, FrontierPalette.CreamParchment);           // plume
+                        SetPx(px, w, h, 10, 11, FrontierPalette.CreamParchment);
+                        SetPx(px, w, h, 11, 11, FrontierPalette.CreamParchment);
+                        FillRect(px, w, h, 5, 3, 4, 1, FrontierPalette.TimberWarm);       // moustache
+                        FillRect(px, w, h, 6, 2, 2, 1, FrontierPalette.CreamParchment);   // grin
+                        break;
+
+                    case CastLook.Greta:
+                        // #36 the Steady Veteran: ash-grey hair pulled back into a long side braid, eyepatch, cheek scar,
+                        // firm mouth
+                        FillRect(px, w, h, 3, 6, 8, 3, FrontierPalette.AshGrey);
+                        FillRect(px, w, h, 4, 9, 6, 1, FrontierPalette.AshGrey);
+                        FillRect(px, w, h, 3, 4, 1, 2, FrontierPalette.AshGrey);
+                        FillRect(px, w, h, 11, 1, 1, 6, FrontierPalette.AshGrey);         // braid
+                        SetPx(px, w, h, 10, 6, FrontierPalette.AshGrey);
+                        SetPx(px, w, h, 11, 2, FrontierPalette.VeteranMoss);              // braid tie
+                        FillRect(px, w, h, 4, 4, 2, 1, FrontierPalette.InkDark);           // eyepatch
+                        SetPx(px, w, h, 6, 5, FrontierPalette.InkDark);                    // strap
+                        SetPx(px, w, h, 9, 3, FrontierPalette.Terracotta);                 // scar
+                        FillRect(px, w, h, 6, 2, 2, 1, FrontierPalette.TimberDark);
+                        break;
                 }
                 ApplyOutline(px, w, h, FrontierPalette.InkDark);
             });
@@ -316,6 +363,51 @@ namespace ProjectFrontier
                         SetPx(px, w, h, 10, 3, FrontierPalette.BrassBorder);
                         SetPx(px, w, h, 4, 8, FrontierPalette.MeadowLight);
                         SetPx(px, w, h, 4, 9, FrontierPalette.HearthGold);
+                        break;
+
+                    case CastLook.Tobin:
+                        // #36 the Coward: quilted mustard gambeson, one oversized steel pauldron, crossbow on his back
+                        Color quilt = Color.Lerp(FrontierPalette.CowardMustard, FrontierPalette.TimberDark, 0.35f);
+                        FillRect(px, w, h, 3, 1, 8, 9, FrontierPalette.CowardMustard);
+                        FillRect(px, w, h, 2, 4, 1, 4, FrontierPalette.CowardMustard);
+                        FillRect(px, w, h, 11, 4, 1, 4, FrontierPalette.CowardMustard);
+                        FillRect(px, w, h, 5, 4, 1, 5, quilt);
+                        FillRect(px, w, h, 8, 4, 1, 5, quilt);
+                        FillRect(px, w, h, 3, 3, 8, 1, FrontierPalette.TimberDark);
+                        SetPx(px, w, h, 6, 3, FrontierPalette.BrassBorder);
+                        FillRect(px, w, h, 1, 8, 3, 2, FrontierPalette.SteelPlate);
+                        FillRect(px, w, h, 10, 8, 3, 1, FrontierPalette.TimberWarm);     // crossbow stock
+                        SetPx(px, w, h, 12, 9, FrontierPalette.TimberWarm);
+                        SetPx(px, w, h, 12, 7, FrontierPalette.TimberWarm);
+                        break;
+
+                    case CastLook.Cassian:
+                        // #36 the Show-off: crimson doublet with gold buttons, white ruff, short cape, rapier hilt
+                        Color capeShade = Color.Lerp(FrontierPalette.DuelistCrimson, FrontierPalette.InkDark, 0.35f);
+                        FillRect(px, w, h, 3, 1, 8, 9, FrontierPalette.DuelistCrimson);
+                        FillRect(px, w, h, 1, 3, 2, 7, capeShade);
+                        FillRect(px, w, h, 11, 4, 1, 4, FrontierPalette.DuelistCrimson);
+                        FillRect(px, w, h, 4, 9, 6, 1, FrontierPalette.CreamParchment);
+                        SetPx(px, w, h, 7, 7, FrontierPalette.HearthGold);
+                        SetPx(px, w, h, 7, 5, FrontierPalette.HearthGold);
+                        FillRect(px, w, h, 3, 3, 8, 1, FrontierPalette.HearthGold);      // sash
+                        FillRect(px, w, h, 11, 3, 2, 1, FrontierPalette.BrassBorder);    // rapier guard
+                        FillRect(px, w, h, 12, 1, 1, 2, FrontierPalette.SteelPlate);
+                        break;
+
+                    case CastLook.Greta:
+                        // #36 the Steady Veteran: chainmail under a moss cloak, gold brooch, round wooden shield
+                        Color mailShade = Color.Lerp(FrontierPalette.CobbleStone, FrontierPalette.InkDark, 0.3f);
+                        FillRect(px, w, h, 3, 1, 8, 9, FrontierPalette.CobbleStone);
+                        for (int y = 2; y < 9; y += 2)
+                            for (int x = 4 + (y / 2 % 2); x < 10; x += 2) SetPx(px, w, h, x, y, mailShade);
+                        FillRect(px, w, h, 9, 2, 3, 8, FrontierPalette.VeteranMoss);
+                        FillRect(px, w, h, 3, 8, 8, 2, FrontierPalette.VeteranMoss);
+                        SetPx(px, w, h, 7, 8, FrontierPalette.HearthGold);
+                        FillRect(px, w, h, 0, 2, 4, 6, FrontierPalette.TimberWarm);      // shield
+                        FillRect(px, w, h, 0, 2, 4, 1, FrontierPalette.SteelPlate);
+                        FillRect(px, w, h, 0, 7, 4, 1, FrontierPalette.SteelPlate);
+                        FillRect(px, w, h, 1, 4, 2, 2, FrontierPalette.SteelPlate);      // boss
                         break;
                 }
                 ApplyOutline(px, w, h, FrontierPalette.InkDark);

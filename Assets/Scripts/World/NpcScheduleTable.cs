@@ -15,14 +15,15 @@ namespace ProjectFrontier.World
     }
 
     /// <summary>
-    /// Deterministic schedule table for Oakhaven's 5 vertical-slice villagers.
-    /// Morning places every villager at their signature home spot; Midday sends them on errands;
-    /// Evening creates two intentional co-location hubs (Tavern: Bram/Mira/Aldric, Square: Lyra/Pip)
-    /// for the zero-token Gossip & Bias Engine (#16); Night sends them home (with Lyra stopping by the Tavern).
+    /// Deterministic schedule table for Oakhaven's vertical-slice villagers: the original 5 plus the three raid
+    /// adventurers from #36 (Tobin, Cassian, Greta). At most 4 villagers share a spot in any phase (one per
+    /// standing slot). Morning places every villager at their signature home spot; Midday sends them on errands;
+    /// Evening creates two co-location hubs (Tavern: Bram/Mira/Aldric/Tobin, Square: Lyra/Pip/Cassian/Greta)
+    /// for the zero-token Gossip & Bias Engine (#16); Night sends them home (Lyra and Cassian stop by the Tavern).
     /// </summary>
     public static class NpcScheduleTable
     {
-        public static readonly string[] CastOrder = { "bram", "mira", "aldric", "lyra", "pip" };
+        public static readonly string[] CastOrder = { "bram", "mira", "aldric", "lyra", "pip", "tobin", "cassian", "greta" };
 
         // Distinct standing sub-slots around each village landmark so co-located NPCs form a tidy group
         // rather than stacking on the same pixel. All coordinates sit clear of building colliders.
@@ -119,6 +120,37 @@ namespace ProjectFrontier.World
                         DayPhase.Evening => VillageSpot.Square,
                         DayPhase.Night => VillageSpot.HerbGarden,
                         _ => VillageSpot.HerbGarden
+                    };
+                // #36 raid adventurers.
+                case "tobin":
+                    // The Coward: sticks close to the Guild, buys salves at midday, drinks his nerves away at the Tavern.
+                    return phase switch
+                    {
+                        DayPhase.Morning => VillageSpot.GuildHall,
+                        DayPhase.Midday => VillageSpot.HerbGarden,
+                        DayPhase.Evening => VillageSpot.Tavern,
+                        DayPhase.Night => VillageSpot.GuildHall,
+                        _ => VillageSpot.GuildHall
+                    };
+                case "cassian":
+                    // The Show-off: performs in the Square for an audience, haunts the quest board, late nights at the Tavern.
+                    return phase switch
+                    {
+                        DayPhase.Morning => VillageSpot.Square,
+                        DayPhase.Midday => VillageSpot.GuildHall,
+                        DayPhase.Evening => VillageSpot.Square,
+                        DayPhase.Night => VillageSpot.Tavern,
+                        _ => VillageSpot.Square
+                    };
+                case "greta":
+                    // The Steady Veteran: drills at the Guild, has her shield mended at the Forge, keeps watch in the Square.
+                    return phase switch
+                    {
+                        DayPhase.Morning => VillageSpot.GuildHall,
+                        DayPhase.Midday => VillageSpot.Forge,
+                        DayPhase.Evening => VillageSpot.Square,
+                        DayPhase.Night => VillageSpot.GuildHall,
+                        _ => VillageSpot.GuildHall
                     };
                 default:
                     return VillageSpot.Square;

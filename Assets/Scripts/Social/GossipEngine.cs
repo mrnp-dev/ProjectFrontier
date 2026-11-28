@@ -45,9 +45,9 @@ namespace ProjectFrontier.Social
             _weights[l * _ids.Length + s] = Math.Clamp(trust, 0f, 1f);
         }
 
-        public static readonly string[] Cast = { "bram", "mira", "aldric", "lyra", "pip" };
+        public static readonly string[] Cast = { "bram", "mira", "aldric", "lyra", "pip", "tobin", "cassian", "greta" };
 
-        /// <summary>The 5x5 default matrix for the Oakhaven cast (rows: listener, columns: speaker).</summary>
+        /// <summary>The 8x8 default matrix for the Oakhaven cast (rows: listener, columns: speaker).</summary>
         public static GossipTrustMatrix CreateDefault()
         {
             var m = new GossipTrustMatrix(Cast);
@@ -61,6 +61,22 @@ namespace ProjectFrontier.Social
             m.Set("lyra", "bram", 0.3f); m.Set("lyra", "mira", 0.6f); m.Set("lyra", "aldric", 0.5f); m.Set("lyra", "pip", 0.6f);
             // Pip: believes nearly everyone, idolises Lyra and Mira.
             m.Set("pip", "bram", 0.6f); m.Set("pip", "mira", 0.8f); m.Set("pip", "aldric", 0.5f); m.Set("pip", "lyra", 0.7f);
+
+            // #36 raid adventurers. Tobin (Coward) believes anything scary, so he trusts everyone a bit too much;
+            // Cassian (Show-off) only half-listens to anyone but Lyra, his rival; Greta (Veteran) trusts Aldric and
+            // her own eyes, and no one who brags.
+            m.Set("tobin", "bram", 0.6f); m.Set("tobin", "mira", 0.8f); m.Set("tobin", "aldric", 0.7f); m.Set("tobin", "lyra", 0.6f);
+            m.Set("tobin", "pip", 0.7f); m.Set("tobin", "cassian", 0.7f); m.Set("tobin", "greta", 0.8f);
+            m.Set("cassian", "bram", 0.4f); m.Set("cassian", "mira", 0.5f); m.Set("cassian", "aldric", 0.4f); m.Set("cassian", "lyra", 0.6f);
+            m.Set("cassian", "pip", 0.3f); m.Set("cassian", "tobin", 0.2f); m.Set("cassian", "greta", 0.4f);
+            m.Set("greta", "bram", 0.7f); m.Set("greta", "mira", 0.6f); m.Set("greta", "aldric", 0.8f); m.Set("greta", "lyra", 0.4f);
+            m.Set("greta", "pip", 0.5f); m.Set("greta", "tobin", 0.5f); m.Set("greta", "cassian", 0.2f);
+            // How the original cast hears the newcomers.
+            m.Set("bram", "tobin", 0.4f); m.Set("bram", "cassian", 0.2f); m.Set("bram", "greta", 0.7f);
+            m.Set("mira", "tobin", 0.6f); m.Set("mira", "cassian", 0.4f); m.Set("mira", "greta", 0.7f);
+            m.Set("aldric", "tobin", 0.4f); m.Set("aldric", "cassian", 0.3f); m.Set("aldric", "greta", 0.8f);
+            m.Set("lyra", "tobin", 0.4f); m.Set("lyra", "cassian", 0.3f); m.Set("lyra", "greta", 0.5f);
+            m.Set("pip", "tobin", 0.6f); m.Set("pip", "cassian", 0.4f); m.Set("pip", "greta", 0.6f);
             return m;
         }
     }
@@ -94,6 +110,13 @@ namespace ProjectFrontier.Social
             new Entry("lyra", true, "impressed_lyra", "impressed her", "impressed Lyra"),
             new Entry("pip", false, "was_mean_to_pip", "was mean to him", "was mean to Pip"),
             new Entry("pip", true, "was_gentle_with_pip", "was gentle with him", "was gentle with Pip"),
+            // #36 raid adventurers
+            new Entry("tobin", false, "mocked_tobin_nerves", "mocked his nerves", "mocked Tobin for being scared"),
+            new Entry("tobin", true, "steadied_tobin", "talked him through his nerves", "steadied Tobin's nerves"),
+            new Entry("cassian", false, "upstaged_cassian", "upstaged him", "upstaged Cassian"),
+            new Entry("cassian", true, "praised_cassian", "praised his swordplay", "praised Cassian's swordplay"),
+            new Entry("greta", false, "dismissed_greta", "called her too old to fight", "called Greta too old to fight"),
+            new Entry("greta", true, "honored_greta", "honored her years of service", "honored Greta's years of service"),
         };
 
         /// <summary>Tag for a notable chat with <paramref name="npcId"/>; generic fallback for unknown villagers.</summary>

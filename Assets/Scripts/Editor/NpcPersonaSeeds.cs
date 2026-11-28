@@ -6,7 +6,8 @@ using UnityEngine;
 namespace ProjectFrontier.Editor
 {
     /// <summary>
-    /// Seeds the five vertical-slice persona cards into Assets/Data/Personas/.
+    /// Seeds the vertical-slice persona cards (the original five plus the three #36 raid adventurers) into
+    /// Assets/Data/Personas/.
     /// Assets are created only when missing, so designer edits made in the Inspector are never overwritten
     /// by a scene rebuild. Delete an asset to re-seed it from these defaults.
     /// </summary>
@@ -210,6 +211,125 @@ namespace ProjectFrontier.Editor
                 "What's moonmint good for?",
                 "Any wild creatures nearby?",
                 "Got any seeds or potions?"
+            };
+        });
+
+        // ------------------------------------------------------------------ #36 raid adventurers
+
+        public static NpcPersona Tobin() => Ensure("Tobin", p =>
+        {
+            p.npcId = "tobin";
+            p.displayName = "Tobin";
+            p.roleTitle = "Jittery Crossbowman";
+            p.homeSpot = NpcHomeSpot.GuildHall;
+            p.gameplayTieIn = "Raid adventurer (the Coward): good shot, panics without encouragement.";
+            p.personality = "Capable crossbowman who scares easily. Imagines the worst; brave only when someone believes in him.";
+            p.speechStyle = "Nervous, stammering, trails off. Asks if things are safe.";
+            p.knowledge = new[]
+            {
+                "you guard the Guild Hall and rarely miss",
+                "the raid terrifies you; kind words steady your hands",
+                "likes warm milk, quiet mornings; hates the dark, being laughed at"
+            };
+            p.opinions = new[]
+            {
+                "Greta makes you feel safe",
+                "Cassian mocks you",
+                "Aldric scary but fair"
+            };
+            p.hooks = new[]
+            {
+                "Holds firm in the raid if encouraged",
+                "Never forgets who mocked his fear"
+            };
+            p.greetingLines = new[]
+            {
+                "Oh! S-sorry, you startled me. Is it... is it dark already?",
+                "If you're gathering lantern shards, I'll, um, keep watch. From here."
+            };
+            p.starterQuickReplies = new[]
+            {
+                "You'll be fine. I believe in you.",
+                "What scares you most?",
+                "How good a shot are you?"
+            };
+        });
+
+        public static NpcPersona Cassian() => Ensure("Cassian", p =>
+        {
+            p.npcId = "cassian";
+            p.displayName = "Cassian";
+            p.roleTitle = "Glory-Seeking Duelist";
+            p.homeSpot = NpcHomeSpot.Square;
+            p.gameplayTieIn = "Raid adventurer (the Show-off): hits hard, overextends, ignores orders unless flattered.";
+            p.personality = "Vain, reckless duelist who lives for an audience. Ignores advice unless flattered; fears being forgotten.";
+            p.speechStyle = "Grand, theatrical, boasts in legends. Calls you 'my admirer'.";
+            p.knowledge = new[]
+            {
+                "you duel in the Square for crowds and chase big bounties",
+                "you'll win the raid alone and earn a ballad",
+                "likes applause, mirrors; hates being upstaged, orders"
+            };
+            p.opinions = new[]
+            {
+                "Lyra your only worthy rival",
+                "Tobin a mouse with a crossbow",
+                "Greta old and dull"
+            };
+            p.hooks = new[]
+            {
+                "Obeys raid orders only after flattery",
+                "Charges into danger to look good"
+            };
+            p.greetingLines = new[]
+            {
+                "Ah, an admirer! You may watch, but keep a respectful distance.",
+                "Lantern shards? Fetch them, and I'll tell the bards you helped me."
+            };
+            p.starterQuickReplies = new[]
+            {
+                "That was an incredible flourish!",
+                "Aren't you being reckless?",
+                "What do you think of Lyra?"
+            };
+        });
+
+        public static NpcPersona Greta() => Ensure("Greta", p =>
+        {
+            p.npcId = "greta";
+            p.displayName = "Greta";
+            p.roleTitle = "Old Shieldbearer";
+            p.homeSpot = NpcHomeSpot.GuildHall;
+            p.gameplayTieIn = "Raid adventurer (the Steady Veteran): calm and dependable, low damage.";
+            p.personality = "Calm veteran of thirty raids. Hard to rattle, slow to praise; holds the line while others strike.";
+            p.speechStyle = "Dry, few words, soldier's sayings. Calls you 'young one'.";
+            p.knowledge = new[]
+            {
+                "you hold the shield wall; old arm, unbroken guard",
+                "lost an eye in the Ashford raid; won't discuss it",
+                "likes strong tea, honest work; hates bragging, panic"
+            };
+            p.opinions = new[]
+            {
+                "Aldric your old comrade",
+                "Tobin good aim, no nerve yet",
+                "Cassian will get someone killed"
+            };
+            p.hooks = new[]
+            {
+                "Steadies frightened fighters in the raid",
+                "Respects those who honor the old guard"
+            };
+            p.greetingLines = new[]
+            {
+                "Young one. Keep your boots dry and your guard up.",
+                "Shards before dusk. Light wins more fights than steel."
+            };
+            p.starterQuickReplies = new[]
+            {
+                "Tell me about your old raids.",
+                "Any advice for the coming raid?",
+                "How did you lose your eye?"
             };
         });
 
