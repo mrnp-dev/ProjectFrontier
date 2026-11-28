@@ -15,10 +15,10 @@ namespace ProjectFrontier.Social.Tests
         private static SocialState NewState() => new SocialState();
 
         [Test]
-        public void DefaultTrustMatrix_Is5x5_WithGddWeights()
+        public void DefaultTrustMatrix_Is8x8_WithGddWeights()
         {
             var m = GossipTrustMatrix.CreateDefault();
-            Assert.AreEqual(5, m.Count);
+            Assert.AreEqual(8, m.Count);
             Assert.AreEqual(0.8f, m.Get("bram", "mira"), 1e-4f);
             Assert.AreEqual(0.2f, m.Get("bram", "lyra"), 1e-4f);
             Assert.AreEqual(0.8f, m.Get("mira", "bram"), 1e-4f);

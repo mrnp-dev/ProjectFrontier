@@ -78,7 +78,32 @@ Set `jsonMode` to `false` for servers that reject `response_format: {"type":"jso
 | `Proxy` | Release builds, once the backend proxy exists | `Authorization: Bearer <UGS access token>`; the proxy holds the real key |
 
 If `DirectDev` has no URL, or a remote URL without a key, the manager logs a warning and uses built-in lines. The startup
-gate then passes on internet + UGS sign-in alone (there is no AI endpoint to check) until #36's build-time key or #38's proxy lands.
+gate then passes on internet + UGS sign-in alone (there is no AI endpoint to check) until #38's proxy lands.
+
+## Personal phone builds with the key embedded (#36)
+
+Until the server proxy (#38) exists, the owner's **personal** development builds can carry his key so real AI chat works
+on his phone. The key is injected at build time from the same local config the Editor uses (`.env`, `UserSettings/FrontierLlm.json`
+or `FRONTIER_LLM_*` environment variables) and never touches git or CI.
+
+1. Make sure the Editor chats with the real model (`[LLM] Provider: ... mode=DirectDev ... key=set`).
+2. Menu **ProjectFrontier → Build → Android Dev APK (embed local key)**. Output: `Builds/Android/ProjectFrontier-dev.apk` (git-ignored).
+3. Install with `adb install -r` (keeps the save).
+
+What the step does:
+
+- Writes `Assets/DevLocal/DevKeyEmbedded.cs` (git-ignored; the step refuses to write it if `git check-ignore` disagrees).
+  The file's code sits inside `#if DEVELOPMENT_BUILD && !UNITY_EDITOR`, so the Editor and release builds never compile it.
+- Builds a Development APK, then deletes the file, whether the build succeeded or not.
+- On the phone, `FrontierLlmManager` fills in the embedded settings only when the device has no key of its own, and logs
+  `[LLM] DEV KEY EMBEDDED: personal development build only` (the key itself is never logged).
+- **Guard:** a release (non-development) build fails while `Assets/DevLocal/DevKeyEmbedded.cs` exists. If a crashed build
+  left it behind, use **ProjectFrontier → Build → Delete Embedded Dev Key**.
+- The step only accepts a remote `DirectDev` endpoint with a key, and plain printable values (no quotes, backslashes or line
+  breaks). Errors name the setting, never its value.
+
+Anyone holding such an APK can extract the key. Never share it, upload it or attach it to an issue; rotate the key if one
+leaks. Removing embedded keys before any external release is tracked in #38.
 
 ## Turn contract
 
@@ -122,5 +147,6 @@ Every turn logs one line:
 
 ## Security
 
-- Never commit a key. `.env`, `.env.*` (except `.env.example`) and `UserSettings/` are git-ignored.
-- Never ship a key inside an APK. `DirectDev` is compiled out of release builds; use `Proxy`.
+- Never commit a key. `.env`, `.env.*` (except `.env.example`), `UserSettings/` and `Assets/DevLocal/` are git-ignored.
+- Never ship a key inside a public APK. `DirectDev` is compiled out of release builds, and release builds refuse to build
+  while a generated dev-key file exists. Only the owner's personal development builds may embed his key (see above).

@@ -155,8 +155,8 @@ namespace ProjectFrontier.World.Tests
 
             Assert.IsTrue(groups.ContainsKey(VillageSpot.Tavern));
             Assert.IsTrue(groups.ContainsKey(VillageSpot.Square));
-            CollectionAssert.AreEquivalent(new[] { "bram", "mira", "aldric" }, groups[VillageSpot.Tavern]);
-            CollectionAssert.AreEquivalent(new[] { "lyra", "pip" }, groups[VillageSpot.Square]);
+            CollectionAssert.AreEquivalent(new[] { "bram", "mira", "aldric", "tobin" }, groups[VillageSpot.Tavern]);
+            CollectionAssert.AreEquivalent(new[] { "lyra", "pip", "cassian", "greta" }, groups[VillageSpot.Square]);
 
             // Verify no two co-located NPCs share the same coordinates in any phase.
             foreach (DayPhase phase in System.Enum.GetValues(typeof(DayPhase)))
@@ -170,6 +170,29 @@ namespace ProjectFrontier.World.Tests
                         $"{NpcScheduleTable.CastOrder[i]} and {NpcScheduleTable.CastOrder[j]} overlap in {phase}");
                 }
             }
+        }
+
+        [Test]
+        public void NoSpotHoldsMoreVillagersThanStandingSlots()
+        {
+            // #36 grew the cast to 8; each spot has 4 standing slots, so more than 4 would stack villagers.
+            var groups = new Dictionary<VillageSpot, List<string>>();
+            foreach (DayPhase phase in System.Enum.GetValues(typeof(DayPhase)))
+            {
+                NpcScheduleTable.GetCoLocatedGroups(phase, groups);
+                foreach (var kv in groups)
+                    Assert.LessOrEqual(kv.Value.Count, 4, $"{kv.Key} in {phase}: {string.Join(",", kv.Value)}");
+            }
+        }
+
+        [Test]
+        public void RaidAdventurers_AreScheduledAroundTownLife()
+        {
+            CollectionAssert.IsSubsetOf(new[] { "tobin", "cassian", "greta" }, NpcScheduleTable.CastOrder);
+            Assert.AreEqual(VillageSpot.GuildHall, NpcScheduleTable.GetScheduledSpot("tobin", DayPhase.Morning));
+            Assert.AreEqual(VillageSpot.Tavern, NpcScheduleTable.GetScheduledSpot("tobin", DayPhase.Evening));
+            Assert.AreEqual(VillageSpot.Square, NpcScheduleTable.GetScheduledSpot("cassian", DayPhase.Morning));
+            Assert.AreEqual(VillageSpot.Forge, NpcScheduleTable.GetScheduledSpot("greta", DayPhase.Midday));
         }
 
         [Test]

@@ -68,3 +68,6 @@ Thumbs.db
 .env
 .env.*
 !.env.example
+# Generated per-build by ProjectFrontier/Build/Android Dev APK (embed local key) (#36). Holds a key: never commit.
+/Assets/DevLocal/
+/Assets/DevLocal.meta

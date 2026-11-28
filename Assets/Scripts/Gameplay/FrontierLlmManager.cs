@@ -53,7 +53,21 @@ namespace ProjectFrontier
             }
             Instance = this;
             _lifetime = new CancellationTokenSource();
-            Configure(LlmEndpointConfig.Load(ConfigPath, DotEnvPath));
+            Configure(LoadConfig());
+        }
+
+        /// <summary>
+        /// Local config (JSON / .env / environment). In the owner's personal development builds, a key baked in at build
+        /// time from local untracked config fills in when the device has none (#36). Never in release builds.
+        /// </summary>
+        private static LlmEndpointConfig LoadConfig()
+        {
+            LlmEndpointConfig cfg = LlmEndpointConfig.Load(ConfigPath, DotEnvPath);
+#if DEVELOPMENT_BUILD && !UNITY_EDITOR
+            if (EmbeddedDevLlmConfig.TryApply(cfg))
+                Debug.LogWarning("[LLM] DEV KEY EMBEDDED: personal development build only. Never distribute this APK (#38).");
+#endif
+            return cfg;
         }
 
         private void Start()

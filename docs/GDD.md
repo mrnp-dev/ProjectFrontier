@@ -39,13 +39,15 @@ Morning (Farm & Town) -> Midday (Guild Quests / Dungeon Delve) -> Evening (Taver
 - **Morning:** Water/harvest crops, feed pets, craft potions with Pip, upgrade gear with Bram, check Guild bounties with Aldric.
 - **Midday:** Explore dungeon floors, fight enemies in snappy 2D real-time combat, collect ore/relics/monster drops.
 - **Evening:** Visit the tavern or town square; chat with NPCs through the hybrid chatbox. NPCs sharing schedule spots exchange their top active rumors.
-- **Day 5 Climax (Town Raid):** Frontier raiders assault Oakhaven. Your combat preparation, farm/potion supplies, and **social standing with all 5 NPCs** determine how the town defends itself.
+- **Day 5 Climax (Town Raid):** Frontier raiders assault Oakhaven. Your combat preparation, farm/potion supplies, and **social standing with the cast** determine how the town defends itself.
 
 ---
 
-## 4. The 5 Frontier NPCs (Vertical Slice Cast)
+## 4. The Frontier NPCs (Vertical Slice Cast)
 
 Depth over breadth: every villager is anchored to a gameplay system AND a web of social trust/rivalry.
+
+> **Cast size (user-approved exception, #36):** the vertical slice originally capped the cast at 5 NPCs. It now has **8**: the original five plus three raid adventurers (Tobin, Cassian, Greta) whose personalities change how they fight in the town raid (#24).
 
 | NPC | Role | Gameplay System Tie-In | Personality & Arc Hooks |
 |---|---|---|---|
@@ -54,8 +56,11 @@ Depth over breadth: every villager is anchored to a gameplay system AND a web of
 | **Captain Aldric** | Guild Master | Adventurers Guild bounties, rank progression, raid defense | Disciplined veteran balancing frontier safety against scarce supplies. Values reliability and courage. |
 | **Lyra** | Rival Adventurer | Competitive quests, dungeon co-op partner, romance/rivalry arc | Arrogant, sharp-tongued rival. Can evolve into your worst enemy, strongest dungeon ally, or lover. |
 | **Pip** | Herbalist & Beast-Keeper | Farming seeds, alchemy/potions, tameable pets | Gentle, eccentric caretaker who notices kindness to creatures and brings sustainable buffs to the homestead. |
+| **Tobin** | Jittery Crossbowman (the Coward) | Raid adventurer | Capable shot who scares easily; panics without encouragement, steadies when someone believes in him. Remembers who mocked his fear. |
+| **Cassian** | Glory-Seeking Duelist (the Show-off) | Raid adventurer | Vain, reckless duelist who lives for an audience; overextends to look good and ignores orders unless flattered. Rival to Lyra. |
+| **Greta** | Old Shieldbearer (the Steady Veteran) | Raid adventurer | Calm veteran of thirty raids; hard to rattle and never reckless, but her old arm hits soft. Steadies frightened fighters. |
 
-**Persona cards** live as `NpcPersona` ScriptableObjects in `Assets/Data/Personas/` (`Bram`, `Mira`, `Aldric`, `Lyra`, `Pip`): id, name, role, home spot, gameplay tie-in, personality, speech style, hooks, and 2 scripted greeting lines. `NpcPersona.ToPromptCard()` renders the ~90-token persona block for the LLM turn (#13). The scene builder seeds missing cards from `NpcPersonaSeeds` and never overwrites Inspector edits.
+**Persona cards** live as `NpcPersona` ScriptableObjects in `Assets/Data/Personas/` (`Bram`, `Mira`, `Aldric`, `Lyra`, `Pip`, `Tobin`, `Cassian`, `Greta`): id, name, role, home spot, gameplay tie-in, personality, speech style, hooks, and 2 scripted greeting lines. `NpcPersona.ToPromptCard()` (via `PersonaCardFormatter`) renders the persona block for the LLM turn (#13); every shipped card is checked by an EditMode test to stay under 180 estimated tokens and the full turn under the 500-token input budget. The scene builder seeds missing cards from `NpcPersonaSeeds` and never overwrites Inspector edits.
 
 | NPC | Home spot | Signature look | Speech style |
 |---|---|---|---|
@@ -64,6 +69,33 @@ Depth over breadth: every villager is anchored to a gameplay system AND a web of
 | Captain Aldric | Guild Hall (NE) | Crested steel helm, navy cape, breastplate | Clipped, military, "recruit" |
 | Lyra | Village square | Platinum ponytail, violet jerkin, bandolier | Smug, turns everything into a bet |
 | Pip | Herb stall (SE) | Leaf hat, olive robe, satchel | Soft, rambling, talks to herbs |
+| Tobin | Guild Hall | Oversized dented pot helm, mustard gambeson, crossbow | Nervous, stammering, asks if it's safe |
+| Cassian | Village square | Plumed crimson hat, golden curls, doublet and rapier | Grand, theatrical, "my admirer" |
+| Greta | Guild Hall | Grey side braid, eyepatch, moss cloak, round shield | Dry, few words, "young one" |
+
+### Raid adventurer schedules (#36)
+
+| NPC | Morning | Midday | Evening | Night |
+|---|---|---|---|---|
+| Tobin | Guild Hall | Herb Garden (salves) | Tavern | Guild Hall |
+| Cassian | Square (duels for a crowd) | Guild Hall (quest board) | Square | Tavern |
+| Greta | Guild Hall (drills) | Forge (shield repairs) | Square (keeps watch) | Guild Hall |
+
+Evening hubs for gossip are now Tavern (Bram, Mira, Aldric, Tobin) and Square (Lyra, Pip, Cassian, Greta); no spot ever holds more than its 4 standing slots.
+
+### Raid personality profiles (#36, consumed by the raid in #24)
+
+Data rows in `AdventurerRoster` (`Assets/Scripts/Raid/`), rules in `RaidMoraleRules`. Morale runs 0-100; frightening events (ally down -12, heavy hit -8, big enemy -10) scale by the fear multiplier, glory events (enemy slain +6, wave cleared +8) by the pride multiplier. Below the panic line an adventurer flees or freezes, ignores orders and deals half damage; above the reckless line they deal 1.3x damage but take 1.25x. Starting morale gets a small bonus from the player's standing: ±5 at most (trust + respect, plus 1 for Friend/Lover or -1 for Enemy), so gossip that moved those axes counts too.
+
+| Adventurer | Start | Fear x | Pride x | Encourage | Taunt | Flatter | Panic below | Reckless above | Orders | Damage |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Tobin (Coward) | 40 | 1.8 | 0.8 | +18 | -12 | +6 | 30 | never | follows | 1.0 |
+| Cassian (Show-off) | 75 | 0.6 | 1.6 | +4 | +8 | +15 | 15 | 80 | only after flattery | 1.2 |
+| Greta (Steady Veteran) | 70 | 0.5 | 0.5 | +5 | 0 | 0 | 10 | never | follows | 0.75 |
+| Aldric (Captain) | 80 | 0.5 | 0.7 | +5 | -2 | -2 | 10 | never | follows | 1.1 |
+| Lyra (Rival) | 70 | 0.8 | 1.3 | +6 | +5 | +8 | 20 | 90 | follows | 1.15 |
+
+In practice: one fallen ally sends Tobin into a panic and one encouragement brings him back; one kill makes Cassian reckless; Greta stays steady through a whole bad wave. Bram, Mira and Pip support the defense and don't fight.
 
 ---
 
