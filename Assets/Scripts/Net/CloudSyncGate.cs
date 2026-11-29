@@ -35,19 +35,23 @@ namespace ProjectFrontier.Net
         /// <param name="localSavedAt">Timestamp of the local save loaded at startup (0 = none / fresh install).</param>
         /// <param name="actedBeforeReconcile">Progress was saved this session before the read finished. Only decides
         /// whether to push when the cloud has not changed; a changed cloud copy is adopted regardless.</param>
+        /// <param name="lastAttemptAt">savedAt of the last cloud push this device started (0 = none recorded). A push
+        /// whose reply never reached us may still have landed, so a cloud copy equal to it is ours, not another
+        /// device's (#55). </param>
         public static CloudReconcileAction Decide(bool cloudLoadOk, bool hasCloud, long cloudSavedAt, long baselineAt,
-            long localSavedAt, bool actedBeforeReconcile)
+            long localSavedAt, bool actedBeforeReconcile, long lastAttemptAt = 0)
         {
             if (!cloudLoadOk) return CloudReconcileAction.Retry;
             if (!hasCloud)
                 return localSavedAt > 0 || actedBeforeReconcile ? CloudReconcileAction.PushLocal : CloudReconcileAction.InSync;
 
-            // The cloud holds exactly the snapshot this device booted from (e.g. a v1 save from before baselines, or a
-            // push whose success never reached us): nothing to adopt; it becomes the baseline.
+            // The cloud holds exactly the snapshot this device booted from (e.g. a v1 save from before baselines), or
+            // exactly the last snapshot it tried to push (the reply was lost): nothing to adopt; it becomes the baseline.
             bool cloudIsOurSnapshot = localSavedAt > 0 && cloudSavedAt == localSavedAt;
+            bool cloudIsOurAttempt = lastAttemptAt > 0 && cloudSavedAt == lastAttemptAt;
             // Another device wrote since we last synced (or we never synced): the cloud wins, even over newer-looking
             // local timestamps and pre-reconcile actions.
-            if (cloudSavedAt != baselineAt && !cloudIsOurSnapshot) return CloudReconcileAction.AdoptCloud;
+            if (cloudSavedAt != baselineAt && !cloudIsOurSnapshot && !cloudIsOurAttempt) return CloudReconcileAction.AdoptCloud;
 
             // Cloud unchanged since our baseline: push if this device changed anything since then.
             bool localChanged = actedBeforeReconcile || localSavedAt != cloudSavedAt;
@@ -81,6 +85,7 @@ namespace ProjectFrontier.Net
         private readonly Action<string> _warn;
         private readonly long _startupLocalSavedAt;
         private readonly Action<long> _baselineChanged;
+        private readonly Action<long> _attemptStarted;
 
         private double _lastWriteAt = double.NegativeInfinity;
         private double _lastReconcileAttempt = double.NegativeInfinity;
@@ -100,6 +105,9 @@ namespace ProjectFrontier.Net
         /// <summary>savedAt of the cloud copy this device last adopted or pushed (0 = never synced). Persist it with the
         /// local save (<c>cloudBaselineAt</c>) whenever <c>baselineChanged</c> fires. #33</summary>
         public long BaselineAt { get; private set; }
+        /// <summary>savedAt of the last cloud push this device started (0 = none). Persist it with the local save
+        /// (<c>cloudLastAttemptAt</c>) whenever <c>attemptStarted</c> fires, before the cloud call. #55</summary>
+        public long LastAttemptAt { get; private set; }
 
         /// <param name="tag">Log prefix, e.g. "Farm".</param>
         /// <param name="load">Reads the slot: ok=false when signed out / offline / threw.</param>
@@ -115,10 +123,14 @@ namespace ProjectFrontier.Net
         /// <param name="startupBaselineAt">The local save's <c>cloudBaselineAt</c> (0 = never synced / pre-#33 save).</param>
         /// <param name="baselineChanged">Called with the new baseline after an adopt, an in-sync read, or a successful
         /// push, so the owner can persist it into the local save.</param>
+        /// <param name="startupLastAttemptAt">The local save's <c>cloudLastAttemptAt</c> (0 = none recorded).</param>
+        /// <param name="attemptStarted">Called with the stamp of a push just before its cloud call, so the owner can
+        /// persist it locally first (#55). If that persist throws, the push still goes ahead.</param>
         public CloudSyncGate(string tag, Func<Task<(bool ok, bool found, T value)>> load, Func<T, Task<bool>> save,
             Func<T> snapshot, Func<T, long> savedAt, Action<T> adopt, Func<bool> writesAllowed, Func<double> clock,
             long startupLocalSavedAt, double writeIntervalSeconds, Func<bool> alive = null, Action<string> warn = null,
-            long startupBaselineAt = 0, Action<long> baselineChanged = null)
+            long startupBaselineAt = 0, Action<long> baselineChanged = null,
+            long startupLastAttemptAt = 0, Action<long> attemptStarted = null)
         {
             _tag = tag ?? "Save";
             _load = load ?? throw new ArgumentNullException(nameof(load));
@@ -133,6 +145,8 @@ namespace ProjectFrontier.Net
             _startupLocalSavedAt = Math.Max(0, startupLocalSavedAt);
             BaselineAt = Math.Max(0, startupBaselineAt);
             _baselineChanged = baselineChanged;
+            LastAttemptAt = Math.Max(0, startupLastAttemptAt);
+            _attemptStarted = attemptStarted;
             WriteIntervalSeconds = Math.Max(0, writeIntervalSeconds);
         }
 
@@ -147,6 +161,20 @@ namespace ProjectFrontier.Net
             catch (Exception e)
             {
                 _warn?.Invoke($"[{_tag}] Persisting the cloud baseline failed: {e.Message}");
+            }
+        }
+
+        private void SetAttempt(long at)
+        {
+            if (at <= 0 || at == LastAttemptAt) return;
+            LastAttemptAt = at;
+            try
+            {
+                _attemptStarted?.Invoke(at);
+            }
+            catch (Exception e)
+            {
+                _warn?.Invoke($"[{_tag}] Persisting the cloud push attempt failed: {e.Message}");
             }
         }
 
@@ -200,7 +228,7 @@ namespace ProjectFrontier.Net
                 bool hasCloud = r.ok && r.found && r.value != null;
                 long cloudSavedAt = hasCloud ? _savedAt(r.value) : 0;
                 CloudReconcileAction action = CloudReconcile.Decide(r.ok, hasCloud, cloudSavedAt,
-                    BaselineAt, _startupLocalSavedAt, ActedBeforeReconcile);
+                    BaselineAt, _startupLocalSavedAt, ActedBeforeReconcile, LastAttemptAt);
                 LastAction = action;
                 switch (action)
                 {
@@ -209,6 +237,7 @@ namespace ProjectFrontier.Net
                     case CloudReconcileAction.AdoptCloud:
                         _adopt(r.value);
                         HasPendingWrite = false;   // the stale local state must not overwrite the newer cloud copy
+                        LastAttemptAt = 0;         // the adopted cloud copy supersedes any unacknowledged push (owner clears its file too)
                         LastStatus = "Cloud loaded";
                         SetBaseline(cloudSavedAt);
                         break;
@@ -253,6 +282,7 @@ namespace ProjectFrontier.Net
                     _lastWriteAt = _clock();
                     WriteAttempts++;
                     T snap = _snapshot();
+                    SetAttempt(_savedAt(snap));   // persisted before the cloud call, so a lost reply is recognised next launch (#55)
                     bool ok;
                     try
                     {

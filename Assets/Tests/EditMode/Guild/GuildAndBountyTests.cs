@@ -318,17 +318,19 @@ namespace ProjectFrontier.Guild.Tests
         {
             // The reconcile rule itself moved to the shared CloudReconcile (ProjectFrontier.Net, #33).
             var state = new GuildState(initialDay: 3);
-            GuildSaveData save = state.ToSaveData(savedAtUnixMs: 1_700_000_000_500L, cloudBaselineAt: 1_700_000_000_000L);
+            GuildSaveData save = state.ToSaveData(savedAtUnixMs: 1_700_000_000_500L, cloudBaselineAt: 1_700_000_000_000L, cloudLastAttemptAt: 1_700_000_000_400L);
             Assert.AreEqual(GuildSaveData.CurrentVersion, save.version);
 
             var restored = JsonUtility.FromJson<GuildSaveData>(JsonUtility.ToJson(save));
             Assert.AreEqual(1_700_000_000_500L, restored.savedAtUnixMs);
             Assert.AreEqual(1_700_000_000_000L, restored.cloudBaselineAt);
+            Assert.AreEqual(1_700_000_000_400L, restored.cloudLastAttemptAt, "the push attempt stamp round-trips (#55)");
 
             // A v1 save (written before #33) has no baseline field: it loads as 0 = never synced, and still loads.
             const string v1Json = "{\"version\":1,\"savedAtUnixMs\":900,\"guildXp\":40,\"completedCount\":2,\"boardDay\":3}";
             var v1 = JsonUtility.FromJson<GuildSaveData>(v1Json);
             Assert.AreEqual(0L, v1.cloudBaselineAt);
+            Assert.AreEqual(0L, v1.cloudLastAttemptAt, "pre-#55 saves load with no attempt recorded");
             var loaded = new GuildState(initialDay: 3);
             loaded.LoadFrom(v1, 3);
             Assert.AreEqual(40, loaded.GuildXp);

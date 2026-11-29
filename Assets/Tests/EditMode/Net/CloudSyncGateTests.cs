@@ -48,13 +48,16 @@ namespace ProjectFrontier.Net.Tests
             public int Reads;
             public long PersistedBaseline;   // what the owner wrote to its local file via baselineChanged
             public int BaselineCallbacks;
+            public long PersistedAttempt;     // what the owner wrote to its local file via attemptStarted (#55)
+            public bool LoseReply;            // the write lands in the cloud but the device never gets the reply
             public TaskCompletionSource<bool> PendingSave;
             public TaskCompletionSource<(bool, bool, Snap)> PendingLoad;
 
-            public CloudSyncGate<Snap> Build(long startupLocalSavedAt, double interval = 30, long baseline = 0)
+            public CloudSyncGate<Snap> Build(long startupLocalSavedAt, double interval = 30, long baseline = 0, long lastAttempt = 0)
             {
                 LocalSavedAt = startupLocalSavedAt;
                 PersistedBaseline = baseline;
+                PersistedAttempt = lastAttempt;
                 return new CloudSyncGate<Snap>("Test",
                     Load,
                     Save,
@@ -66,7 +69,9 @@ namespace ProjectFrontier.Net.Tests
                     startupLocalSavedAt,
                     interval,
                     startupBaselineAt: baseline,
-                    baselineChanged: b => { PersistedBaseline = b; BaselineCallbacks++; });
+                    baselineChanged: b => { PersistedBaseline = b; BaselineCallbacks++; },
+                    startupLastAttemptAt: lastAttempt,
+                    attemptStarted: a => { PersistedAttempt = a; Log.Add("attempt"); });
             }
 
             private Task<(bool ok, bool found, Snap value)> Load()
@@ -90,6 +95,12 @@ namespace ProjectFrontier.Net.Tests
                         if (t.Result) { Writes.Add(s); Cloud = s; }
                         return t.Result;
                     }, TaskContinuationOptions.ExecuteSynchronously);
+                }
+                if (LoseReply)
+                {
+                    Writes.Add(s);
+                    Cloud = s;
+                    return Task.FromResult(false);   // saved on the server, reply lost on the device
                 }
                 if (!SaveSucceeds) return Task.FromResult(false);
                 Writes.Add(s);
@@ -164,6 +175,28 @@ namespace ProjectFrontier.Net.Tests
             Assert.AreEqual(CloudReconcileAction.PushLocal, CloudReconcile.Decide(true, false, 0, 400, 500, false), "cloud slot was cleared");
             Assert.AreEqual(CloudReconcileAction.PushLocal, CloudReconcile.Decide(true, false, 0, 0, 0, true));
             Assert.AreEqual(CloudReconcileAction.InSync, CloudReconcile.Decide(true, false, 0, 0, 0, false));
+        }
+
+        [Test]
+        public void Decide_OwnUnacknowledgedAttempt_IsOursNotAdopted()
+        {
+            // Pushed 700 (attempt recorded), reply lost, then local moved on to 800: cloud 700 is ours -> push 800.
+            Assert.AreEqual(CloudReconcileAction.PushLocal, CloudReconcile.Decide(true, true, 700, 500, 800, false, 700));
+            // Same, nothing new locally: the cloud already holds our state -> in sync, not adopted.
+            Assert.AreEqual(CloudReconcileAction.InSync, CloudReconcile.Decide(true, true, 700, 500, 700, false, 700));
+        }
+
+        [Test]
+        public void Decide_AnotherDeviceWroteAfterOurAttempt_StillAdopted()
+        {
+            Assert.AreEqual(CloudReconcileAction.AdoptCloud, CloudReconcile.Decide(true, true, 900, 500, 800, false, 700));
+        }
+
+        [Test]
+        public void Decide_MissingAttemptField_BehavesAsBefore()
+        {
+            // Old saves (no cloudLastAttemptAt) load as 0: a cloud copy that is not our baseline or snapshot is adopted.
+            Assert.AreEqual(CloudReconcileAction.AdoptCloud, CloudReconcile.Decide(true, true, 700, 500, 800, false, 0));
         }
 
         // ------------------------------------------------------------------ the #48 scenario
@@ -488,6 +521,82 @@ namespace ProjectFrontier.Net.Tests
             Assert.IsTrue(gate.HasPendingWrite);
             Assert.AreEqual(500, gate.BaselineAt, "the cloud still holds 500");
             Assert.AreEqual(0, h.BaselineCallbacks, "baseline unchanged, nothing to persist");
+        }
+
+        [Test]
+        public void UnacknowledgedPush_ThenRelaunch_PushesInsteadOfAdopting()
+        {
+            // Synced at 500. Push 700 lands in the cloud but the reply is lost (Android kill / timeout on device).
+            var h = new Harness { SignedIn = true, Cloud = new Snap { savedAt = 500, tag = "device-B-synced" } };
+            var session1 = h.Build(startupLocalSavedAt: 500, baseline: 500, interval: 0);
+            session1.ReconcileAsync().GetAwaiter().GetResult();
+            h.LoseReply = true;
+            h.LocalSave(session1, 700, "played", force: true);
+            Assert.AreEqual(700, h.Cloud.savedAt, "the write reached the cloud");
+            Assert.AreEqual(700, h.PersistedAttempt, "the attempt stamp was persisted");
+            Assert.AreEqual(500, h.PersistedBaseline, "no reply, so the baseline did not move");
+
+            // The local file then holds newer progress 800 (still carrying the attempt 700). App killed; relaunch online.
+            h.LocalSavedAt = 800;
+            h.LocalTag = "played-more";
+            h.LoseReply = false;
+            var session2 = h.Build(startupLocalSavedAt: 800, baseline: h.PersistedBaseline, lastAttempt: h.PersistedAttempt);
+            session2.ReconcileAsync().GetAwaiter().GetResult();
+
+            Assert.AreEqual(CloudReconcileAction.PushLocal, session2.LastAction);
+            Assert.IsNull(h.Adopted, "our own unacknowledged push must not be adopted");
+            Assert.AreEqual("played-more", h.Cloud.tag, "the newer local progress is pushed");
+            Assert.AreEqual(800, h.PersistedBaseline);
+        }
+
+        [Test]
+        public void AttemptStamp_IsPersistedBeforeTheCloudCall()
+        {
+            var h = new Harness { SignedIn = true, Cloud = new Snap { savedAt = 100 } };
+            var gate = h.Build(startupLocalSavedAt: 100, interval: 0);
+            gate.ReconcileAsync().GetAwaiter().GetResult();
+            h.Log.Clear();
+
+            h.LocalSave(gate, 200, "played", force: true);
+
+            CollectionAssert.AreEqual(new[] { "attempt", "write" }, h.Log);
+            Assert.AreEqual(200, gate.LastAttemptAt);
+        }
+
+        [Test]
+        public void StaleDevice_WithAttemptField_StillAdoptsCloudProgress()
+        {
+            // #54 stale-device case, now carrying an attempt stamp from an older push: another device's 900 still wins.
+            var h = new Harness { SignedIn = false, Cloud = new Snap { savedAt = 900, tag = "device-A" } };
+            var offline = h.Build(startupLocalSavedAt: 500, baseline: 500, lastAttempt: 500);
+            offline.ReconcileAsync().GetAwaiter().GetResult();
+            h.LocalSave(offline, 2000, "device-B-stale", force: true);
+            CollectionAssert.IsEmpty(h.Writes);
+
+            h.SignedIn = true;
+            var online = h.Build(startupLocalSavedAt: 2000, baseline: h.PersistedBaseline, lastAttempt: h.PersistedAttempt);
+            online.ReconcileAsync().GetAwaiter().GetResult();
+
+            Assert.AreEqual(CloudReconcileAction.AdoptCloud, online.LastAction);
+            Assert.AreEqual("device-A", h.Adopted?.tag);
+            CollectionAssert.IsEmpty(h.Writes);
+        }
+
+        [Test]
+        public void FreshDevice_WithAttemptField_StillAdoptsCloudProgress()
+        {
+            var h = new Harness { SignedIn = false, Cloud = new Snap { savedAt = 900, tag = "progress" } };
+            var offline = h.Build(startupLocalSavedAt: 0);
+            offline.ReconcileAsync().GetAwaiter().GetResult();
+            h.LocalSave(offline, 5000, "starter", force: true);
+
+            h.SignedIn = true;
+            var online = h.Build(startupLocalSavedAt: 5000, baseline: 0, lastAttempt: 0);
+            online.ReconcileAsync().GetAwaiter().GetResult();
+
+            Assert.AreEqual(CloudReconcileAction.AdoptCloud, online.LastAction);
+            Assert.AreEqual("progress", h.Adopted?.tag);
+            CollectionAssert.IsEmpty(h.Writes);
         }
     }
 }
