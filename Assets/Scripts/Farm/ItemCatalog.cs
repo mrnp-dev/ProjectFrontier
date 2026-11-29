@@ -148,6 +148,14 @@ namespace ProjectFrontier.Farm
         public const string CropSunpetal = "sunpetal";
         public const string CropEmberroot = "emberroot";
 
+        // Frontier Ruins loot (#22): ore, monster parts and relics, used by Bram's forge and sold to him.
+        public const string OreRuinIron = "ore_ruin_iron";
+        public const string PartMossHide = "part_moss_hide";
+        public const string PartBeetleShell = "part_beetle_shell";
+        public const string PartSporeSac = "part_spore_sac";
+        public const string RelicRuinIdol = "relic_ruin_idol";
+        public const string RelicWardenHeartstone = "relic_warden_heartstone";
+
         public const string RecipeMoonmintSalve = "recipe_moonmint_salve";
         public const string RecipeSunpetalTea = "recipe_sunpetal_tea";
         public const string RecipeEmberTonic = "recipe_ember_tonic";
@@ -164,7 +172,14 @@ namespace ProjectFrontier.Farm
 
             new ItemDef(PotionMoonmintSalve, "Moonmint Salve", "Restores +40 vitality.", ItemCategory.Potion, buyPrice: 0, sellPrice: 20, BuffKind.Heal, 40f, 0f),
             new ItemDef(PotionSunpetalTea, "Sunpetal Tea", "+20% movement speed for 60s.", ItemCategory.Potion, buyPrice: 0, sellPrice: 32, BuffKind.Swiftness, 0.20f, 60f),
-            new ItemDef(PotionEmberTonic, "Ember Tonic", "+25% combat might for 90s.", ItemCategory.Potion, buyPrice: 0, sellPrice: 48, BuffKind.EmberMight, 0.25f, 90f)
+            new ItemDef(PotionEmberTonic, "Ember Tonic", "+25% combat might for 90s.", ItemCategory.Potion, buyPrice: 0, sellPrice: 48, BuffKind.EmberMight, 0.25f, 90f),
+
+            new ItemDef(OreRuinIron, "Ruin Iron Ore", "Rust-red ore from the Frontier Ruins. Bram forges it.", ItemCategory.Material, buyPrice: 0, sellPrice: 12),
+            new ItemDef(PartMossHide, "Mossy Hide", "Springy hide shed by Mosslings.", ItemCategory.Material, buyPrice: 0, sellPrice: 6),
+            new ItemDef(PartBeetleShell, "Beetle Shell", "Hard plate from a Rubble Beetle.", ItemCategory.Material, buyPrice: 0, sellPrice: 9),
+            new ItemDef(PartSporeSac, "Spore Sac", "Puffy sac from a Sporecap. Handle gently.", ItemCategory.Material, buyPrice: 0, sellPrice: 10),
+            new ItemDef(RelicRuinIdol, "Ruin Idol", "A small carved relic from the old builders.", ItemCategory.Material, buyPrice: 0, sellPrice: 40),
+            new ItemDef(RelicWardenHeartstone, "Warden Heartstone", "The teal core of the Mossback Warden. Still warm.", ItemCategory.Material, buyPrice: 0, sellPrice: 80)
         };
 
         public static readonly CropDef[] AllCrops =

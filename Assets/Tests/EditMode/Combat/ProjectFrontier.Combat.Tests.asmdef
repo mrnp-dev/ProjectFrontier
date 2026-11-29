@@ -1,0 +1,28 @@
+{
+    "name": "ProjectFrontier.Combat.Tests",
+    "rootNamespace": "ProjectFrontier.Combat.Tests",
+    "references": [
+        "ProjectFrontier.Combat",
+        "ProjectFrontier.Dungeon",
+        "ProjectFrontier.Farm",
+        "ProjectFrontier.Social",
+        "ProjectFrontier.World",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

@@ -76,6 +76,8 @@ namespace ProjectFrontier
         public MiniBossEncounter Boss { get; private set; }
         public bool InDungeon => Run.Active;
         public bool IsTraveling => _travelRoutine != null;
+        /// <summary>The mini-boss visual on floor 3 (#22 moves it and flashes it); null before the ruins are built.</summary>
+        public DungeonBossShell BossShell => _bossShell;
 
         public event Action<DungeonFloorContext> FloorLoaded;
         public event Action<DungeonRunResult> RunEnded;
@@ -184,7 +186,7 @@ namespace ProjectFrontier
         }
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-        /// <summary>Dev-only until #22 adds combat: wake and beat the mini-boss on floor 3.</summary>
+        /// <summary>Dev-only shortcut: wake and beat the mini-boss on floor 3 without the fight.</summary>
         public bool DevDefeatBoss()
         {
             if (Boss == null) return false;

@@ -26,6 +26,7 @@ namespace ProjectFrontier
         private AudioClip _loseClip;
         private AudioClip _uiClickClip;
         private AudioClip _ambientClip;
+        private AudioClip _swingClip, _hitClip, _hurtClip;
 
         public float MusicVolume
         {
@@ -136,6 +137,62 @@ namespace ProjectFrontier
             _loseClip = CreateTriadSting("LoseSting", new[] { 392.00f, 349.23f, 293.66f });
             _uiClickClip = CreateUiClick();
             _ambientClip = CreateAmbientBed();
+            _swingClip = CreateSweep("Swing", 0.09f, 1800f, 500f, 0.5f, 77);
+            _hitClip = CreateThud("Hit", 0.08f, 220f, 90f, 0.8f);
+            _hurtClip = CreateThud("Hurt", 0.14f, 330f, 140f, 0.6f);
+        }
+
+        /// <summary>Sword swing whoosh (#22). Clips are made once; playing allocates nothing.</summary>
+        public void PlaySwing() => PlayCombat(_swingClip, 0.55f, 0.08f);
+        /// <summary>Something got hit (#22).</summary>
+        public void PlayHit() => PlayCombat(_hitClip, 0.9f, 0.1f);
+        /// <summary>The player got hurt (#22).</summary>
+        public void PlayHurt() => PlayCombat(_hurtClip, 0.8f, 0.04f);
+
+        private void PlayCombat(AudioClip clip, float volume, float pitchJitter)
+        {
+            if (_sfxSource == null || clip == null) return;
+            _sfxSource.pitch = Random.Range(1f - pitchJitter, 1f + pitchJitter);
+            _sfxSource.PlayOneShot(clip, volume);
+        }
+
+        private static AudioClip CreateSweep(string name, float seconds, float fromHz, float toHz, float gain, int seed)
+        {
+            int len = Mathf.RoundToInt(SampleRate * seconds);
+            float[] data = new float[len];
+            var rng = new System.Random(seed);
+            float lp = 0f;
+            for (int i = 0; i < len; i++)
+            {
+                float u = (float)i / len;
+                float white = (float)(rng.NextDouble() * 2.0 - 1.0);
+                float k = Mathf.Lerp(fromHz, toHz, u) / SampleRate * 6f;
+                lp = Mathf.Lerp(lp, white, Mathf.Clamp01(k));
+                data[i] = lp * Mathf.Sin(u * Mathf.PI) * gain;
+            }
+            ApplyEdgeFade(data, 0.004f);
+            var clip = AudioClip.Create(name, len, 1, SampleRate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private static AudioClip CreateThud(string name, float seconds, float fromHz, float toHz, float gain)
+        {
+            int len = Mathf.RoundToInt(SampleRate * seconds);
+            float[] data = new float[len];
+            var rng = new System.Random(len);
+            float phase = 0f;
+            for (int i = 0; i < len; i++)
+            {
+                float u = (float)i / len;
+                phase += 2f * Mathf.PI * Mathf.Lerp(fromHz, toHz, u) / SampleRate;
+                float noise = (float)(rng.NextDouble() * 2.0 - 1.0) * (1f - u) * 0.35f;
+                data[i] = (Mathf.Sin(phase) + noise) * Mathf.Pow(1f - u, 2f) * gain;
+            }
+            ApplyEdgeFade(data, 0.003f);
+            var clip = AudioClip.Create(name, len, 1, SampleRate, false);
+            clip.SetData(data, 0);
+            return clip;
         }
 
         private static AudioClip CreatePickupBlip()

@@ -21,6 +21,7 @@ The vertical slice compresses the full game fantasy into four walkable, intercon
 2. **Oakhaven Village Square (Center):** Central hearth brazier, four timber cottages, Bram's Forge, Mira's Tavern, and Pip's Herb Stall. *(Implemented: hearth square ringed by Mira's Tavern (NW), the Guild Hall (NE, standing in for the North/East hall until that zone exists), Bram's Forge (SW), and Pip's cottage + herb stall (SE); Lyra holds the square.)*
 3. **Adventurers Guild Hall (North/East):** Quest board, rank ledger, and Captain Aldric's briefing desk.
 4. **Frontier Ruins Entrance (East/South):** Portal into **1 Dungeon Biome (3 procedural floors + 1 mini-boss)**. *(Implemented in #21: a mossy stone gate at the east end of the village road leads to the Frontier Ruins: three seeded floors per day (BSP rooms + drunkard-walk passages + flood-fill check), stairs down on floors 1-2, and on floor 3 the Sunken Hall arena of the Mossback Warden. A waystone home stands at every arrival point; leaving for any reason, including a knockout or nightfall, keeps all progress. Combat and loot arrive with #22.)*
+   *(#22: real-time sword combat — a three-swing chain (the third hits harder), a dodge roll with invulnerability frames, Moonmint Salves as heals, light hitstop and screen shake. Enemies: **Mossling** (melee lunge), **Rubble Beetle** (telegraphed charge) and **Sporecap** (keeps its distance, lobs slow spores); every attack has a visible wind-up and no enemy follows far from where it spawned. The **Mossback Warden** slams when you're close (a ring marks where) and fans spores when you keep away, getting a little quicker below 40% HP. Loot (Ruin Iron, Moss Hide, Beetle Shell, Spore Sac, Ruin Idol, Warden Heartstone, gold) and two chests per floor go straight into your bag, so a knockout only sends you home to bed — nothing is lost. Lyra comes along as an ally when she's a Friend or Lover (toggle at the ruins gate).)*
 
 ---
 
@@ -51,7 +52,7 @@ Depth over breadth: every villager is anchored to a gameplay system AND a web of
 
 | NPC | Role | Gameplay System Tie-In | Personality & Arc Hooks |
 |---|---|---|---|
-| **Bram** | Blacksmith | Weapon/armor forging & dungeon-ore upgrades | Proud, blunt craftsman. Deeply offended if his work is mocked; fiercely loyal once respected. |
+| **Bram** | Blacksmith | Weapon/armor forging & dungeon-ore upgrades *(#22: the FORGE counter in front of his forge — blade tiers Rusty → Ruin-Iron → Mossbane → Warden's Edge, armour Padded → Shellback → Ruinforged; gold + ruins loot, cheaper as a friend; he also buys loot)* | Proud, blunt craftsman. Deeply offended if his work is mocked; fiercely loyal once respected. |
 | **Mira** | Tavern Keeper | Social hub, rumor broker, meals/morale buffs | Warm, observant gossip central. High trust from most villagers; what Mira believes spreads fast. |
 | **Captain Aldric** | Guild Master | Adventurers Guild bounties, rank progression, raid defense | Disciplined veteran balancing frontier safety against scarce supplies. Values reliability and courage. |
 | **Lyra** | Rival Adventurer | Competitive quests, dungeon co-op partner, romance/rivalry arc | Arrogant, sharp-tongued rival. Can evolve into your worst enemy, strongest dungeon ally, or lover. |
