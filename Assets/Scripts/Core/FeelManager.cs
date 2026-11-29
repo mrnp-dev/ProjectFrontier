@@ -116,6 +116,9 @@ namespace ProjectFrontier
 
         private void SpawnPaletteBurst(Vector3 pos, int count, Color colorA, Color colorB, float speed)
         {
+            // #39: a one-shot burst nobody can see is pure CPU; skip it (always true when culling is off).
+            if (!FrontierCullingService.IsInView(pos, 0.6f)) return;
+
             var go = new GameObject("PaletteSparkBurst");
             go.transform.position = pos;
 

@@ -86,7 +86,7 @@ namespace ProjectFrontier
             var bgRt = (RectTransform)bg.transform;
             bgRt.anchorMin = bgRt.anchorMax = bgRt.pivot = new Vector2(0f, 1f);
             bgRt.anchoredPosition = new Vector2(6f, -6f);
-            bgRt.sizeDelta = new Vector2(250f, 40f);
+            bgRt.sizeDelta = new Vector2(330f, 56f);
             var img = bg.GetComponent<Image>();
             img.color = new Color(0f, 0f, 0f, 0.6f);
             img.raycastTarget = false;
@@ -134,8 +134,15 @@ namespace ProjectFrontier
             if (_label != null && _canvasGo.activeSelf)
             {
                 int target = Application.targetFrameRate;
-                _label.SetText("FPS {0:1}  1%low {1:0}  {2:1}ms  cap {3:0}",
-                    LastAvgFps, LastLow1Fps, 1000f / Mathf.Max(LastAvgFps, 0.01f), target > 0 ? target : 0);
+                var cull = FrontierCullingService.Instance;
+                int tracked = cull != null ? cull.TrackedCount : 0;
+                int hidden = cull != null ? cull.CulledCount : 0;
+                // #39: culling state + how many objects are culled and how many procedural animators still run.
+                _label.SetText(cull == null || cull.CullingEnabled
+                        ? "FPS {0:1}  1%low {1:0}  {2:1}ms  cap {3:0}\ncull ON  off-screen {4:0}/{5:0}  anim {6:0}"
+                        : "FPS {0:1}  1%low {1:0}  {2:1}ms  cap {3:0}\ncull OFF  off-screen {4:0}/{5:0}  anim {6:0}",
+                    LastAvgFps, LastLow1Fps, 1000f / Mathf.Max(LastAvgFps, 0.01f), target > 0 ? target : 0,
+                    hidden, tracked, CharacterMotion2D.ActiveCount);
                 _label.color = LastAvgFps >= 30f ? Color.white : new Color(1f, 0.45f, 0.4f);
             }
 
@@ -174,13 +181,19 @@ namespace ProjectFrontier
         private void LogSummary(float now)
         {
             float avg = _logFrames / (now - _logStart);
+            var cull = FrontierCullingService.Instance;
             Debug.Log($"[Perf] avg={avg:0.0}fps worst1%low={(_logWorstLow == float.MaxValue ? 0f : _logWorstLow):0.0}fps " +
                       $"cap={Application.targetFrameRate} quality={QualitySettings.names[QualitySettings.GetQualityLevel()]} " +
-                      $"res={Screen.width}x{Screen.height} t={now:0}s");
+                      $"res={Screen.width}x{Screen.height} " +
+                      $"cull={(cull == null ? "none" : cull.CullingEnabled ? "on" : "off")} offscreen={(cull != null ? cull.CulledCount : 0)}/{(cull != null ? cull.TrackedCount : 0)} " +
+                      $"anim={CharacterMotion2D.ActiveCount} t={now:0}s");
             _logStart = now;
             _logFrames = 0;
             _logWorstLow = float.MaxValue;
         }
+
+        private int _cullTaps;
+        private float _cullFirstTapTime;
 
         private void HandleToggleGesture()
         {
@@ -188,6 +201,26 @@ namespace ProjectFrontier
             if (p == null || !p.press.wasPressedThisFrame) return;
             Vector2 pos = p.position.ReadValue();
             float zone = Mathf.Min(Screen.width, Screen.height) * CornerFraction;
+
+            // #39: while the overlay is visible, triple-tap the top-RIGHT corner to switch culling on/off (before/after profiling).
+            if (Visible && pos.x >= Screen.width - zone && pos.y >= Screen.height - zone)
+            {
+                float t = Time.unscaledTime;
+                if (_cullTaps == 0 || t - _cullFirstTapTime > TripleTapSeconds) { _cullTaps = 1; _cullFirstTapTime = t; return; }
+                if (++_cullTaps >= 3)
+                {
+                    _cullTaps = 0;
+                    var cull = FrontierCullingService.Instance;
+                    if (cull != null)
+                    {
+                        cull.CullingEnabled = !cull.CullingEnabled;
+                        Debug.Log($"[Perf] culling {(cull.CullingEnabled ? "on" : "off")}");
+                    }
+                }
+                return;
+            }
+            _cullTaps = 0;
+
             if (pos.x > zone || pos.y < Screen.height - zone) { _taps = 0; return; }
 
             float now = Time.unscaledTime;

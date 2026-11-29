@@ -8,8 +8,20 @@ namespace ProjectFrontier
     /// Drives child Body, Head, LeftFoot, RightFoot, and Scarf parts from normalized velocity
     /// so characters walk with gait bob, foot alternation, lean, secondary scarf lag, and settle into idle breathing.
     /// </summary>
-    public class CharacterMotion2D : MonoBehaviour
+    public class CharacterMotion2D : MonoBehaviour, IOffscreenAware
     {
+        /// <summary>Instances currently running their per-frame pose update (perf overlay readout, #39).</summary>
+        public static int ActiveCount { get; private set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics() => ActiveCount = 0;
+
+        private void OnEnable() => ActiveCount++;
+        private void OnDisable() => ActiveCount--;
+
+        /// <summary>#39: off screen the procedural pose isn't drawn, so stop updating it. The pickup pop coroutine still finishes.</summary>
+        public void SetOnScreen(bool onScreen) => enabled = onScreen;
+
         [Header("Part Transforms")]
         public Transform visualRoot;
         public Transform bodyTransform;

@@ -12,8 +12,11 @@ namespace ProjectFrontier
     /// and pauses smoothly while the player is talking or the game is paused.
     /// </summary>
     [RequireComponent(typeof(VillageNpc))]
-    public class NpcScheduleAgent : MonoBehaviour
+    public class NpcScheduleAgent : MonoBehaviour, IOffscreenAware
     {
+        /// <summary>#39 logic LOD: off screen the walk ticks at this interval along the same path, without steering.</summary>
+        public const float OffscreenTickSeconds = 0.2f;
+
         [Header("Locomotion")]
         public float moveSpeed = 2.15f;
         public float waypointTolerance = 0.14f;
@@ -35,6 +38,22 @@ namespace ProjectFrontier
         private int _waypointIndex;
         private bool _followingPath;
         private Vector2 _currentVelocity;
+        private bool _onScreen = true;
+        private float _offscreenElapsed;
+
+        public bool IsOnScreen => _onScreen;
+
+        public void SetOnScreen(bool onScreen)
+        {
+            if (_onScreen == onScreen) return;
+            _onScreen = onScreen;
+            _offscreenElapsed = 0f;
+            if (!onScreen && _currentVelocity.sqrMagnitude > 0.0001f)
+            {
+                _currentVelocity = Vector2.zero;
+                _motion?.SetMotionState(Vector2.zero, moveSpeed);
+            }
+        }
 
         private void Awake()
         {
@@ -141,6 +160,12 @@ namespace ProjectFrontier
             float dt = Time.deltaTime;
             if (dt <= 0f) return;
 
+            if (!_onScreen)
+            {
+                TickOffscreen(dt);
+                return;
+            }
+
             Vector2 pos = new Vector2(transform.position.x, transform.position.y);
             Vector2 waypoint = _waypoints[_waypointIndex];
             bool isFinal = _waypointIndex == _waypoints.Count - 1;
@@ -184,6 +209,29 @@ namespace ProjectFrontier
 
             _currentVelocity = dir * moveSpeed;
             _motion?.SetMotionState(_currentVelocity, moveSpeed);
+        }
+
+        /// <summary>
+        /// #39 logic LOD: a few position jumps per second along the same A* path. Leftover distance carries past
+        /// waypoints, so the villager covers the same ground and reaches its schedule spot no later than on screen.
+        /// Schedules and gossip co-location use the scheduled spot, not this position, so they are unaffected.
+        /// </summary>
+        private void TickOffscreen(float dt)
+        {
+            _offscreenElapsed += dt;
+            if (_offscreenElapsed < OffscreenTickSeconds) return;
+            float distance = moveSpeed * _offscreenElapsed;
+            _offscreenElapsed = 0f;
+
+            Vector2 pos = new Vector2(transform.position.x, transform.position.y);
+            bool arrived = PathStepper.Advance(_waypoints, ref _waypointIndex, ref pos, distance, waypointTolerance, arrivalTolerance);
+            if (arrived)
+            {
+                pos = TargetPosition;
+                _followingPath = false;
+                HasArrived = true;
+            }
+            transform.position = new Vector3(pos.x, pos.y, transform.position.z);
         }
 
         private Vector2 ComputeSoftSeparation(Vector2 myPos)

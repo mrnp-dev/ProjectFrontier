@@ -6,8 +6,14 @@ namespace ProjectFrontier
     /// <summary>
     /// Interactive frontier villager NPC with dialogue lines and optional first-talk lantern gift.
     /// </summary>
-    public class VillageNpc : MonoBehaviour
+    public class VillageNpc : MonoBehaviour, IOffscreenAware
     {
+        /// <summary>Bounding radius for off-screen culling: body, head and the prompt above it (#39).</summary>
+        public const float CullRadius = 1.4f;
+        private bool _onScreen = true;
+
+        public void SetOnScreen(bool onScreen) => _onScreen = onScreen;
+
         public static readonly List<VillageNpc> AllNpcs = new List<VillageNpc>();
 
         private static readonly string[] FallbackLines = { "..." };
@@ -102,11 +108,13 @@ namespace ProjectFrontier
                 _promptBasePos = promptIndicator.localPosition;
                 promptIndicator.gameObject.SetActive(false);
             }
+            // #39: animation (CharacterMotion2D), prompt bob and schedule walking go quiet off screen.
+            OffscreenCullable.Ensure(gameObject, CullRadius, isStatic: false);
         }
 
         private void Update()
         {
-            if (promptIndicator != null && promptIndicator.gameObject.activeSelf)
+            if (_onScreen && promptIndicator != null && promptIndicator.gameObject.activeSelf)
             {
                 float bob = Mathf.Sin(Time.time * 4.5f) * 0.06f;
                 promptIndicator.localPosition = _promptBasePos + new Vector3(0f, bob, 0f);
