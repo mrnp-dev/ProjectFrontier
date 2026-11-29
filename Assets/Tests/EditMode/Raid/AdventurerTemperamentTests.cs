@@ -47,7 +47,7 @@ namespace ProjectFrontier.Raid.Tests
                 Assert.That(t.StartingMorale, Is.InRange(0, 100), t.NpcId);
                 Assert.That(t.PanicBelow, Is.LessThan(t.StartingMorale), t.NpcId + " must not start panicking");
                 Assert.That(t.StartingMorale, Is.LessThanOrEqualTo(t.RecklessAbove), t.NpcId + " must not start reckless");
-                Assert.That(t.DamageMultiplier, Is.InRange(0.5f, 1.5f), t.NpcId);
+                Assert.That(t.DamagePercent, Is.InRange(50, 150), t.NpcId);
                 Assert.IsNotEmpty(t.Archetype, t.NpcId);
             }
         }
@@ -55,12 +55,13 @@ namespace ProjectFrontier.Raid.Tests
         [Test]
         public void Constructor_ClampsBadData()
         {
-            var t = new AdventurerTemperament("x", "x", 250, -1f, -1f, 0, 0, 0, -5, -5, false, -2f);
+            var t = new AdventurerTemperament("x", "x", 250, -1, -1, 0, 0, 0, -5, -5, false, -2);
             Assert.AreEqual(100, t.StartingMorale);
-            Assert.AreEqual(0f, t.FearMultiplier);
+            Assert.AreEqual(0, t.FearPercent);
+            Assert.AreEqual(0, t.PridePercent);
             Assert.AreEqual(0, t.PanicBelow);
             Assert.AreEqual(0, t.RecklessAbove);
-            Assert.AreEqual(0f, t.DamageMultiplier);
+            Assert.AreEqual(0, t.DamagePercent);
             Assert.Throws<System.ArgumentException>(() => new AdventurerTemperament(" ", "x", 50, 1, 1, 0, 0, 0, 10, 90, false, 1));
         }
 
@@ -95,7 +96,7 @@ namespace ProjectFrontier.Raid.Tests
         {
             Assert.IsFalse(Tobin.CanTurnReckless);
             Assert.AreEqual(RaidStance.Steady, RaidMoraleRules.Stance(Tobin, 100));
-            Assert.AreEqual(Tobin.DamageMultiplier * RaidMoraleRules.PanickingDamageMultiplier,
+            Assert.AreEqual(Tobin.DamagePercent * RaidMoraleRules.PanickingDamagePercent / 10000f,
                 RaidMoraleRules.DamageDealtMultiplier(Tobin, 0), 1e-4f);
         }
 
@@ -114,8 +115,8 @@ namespace ProjectFrontier.Raid.Tests
         {
             int m = Run(Cassian, Cassian.StartingMorale, RaidMoraleEvent.EnemySlain);
             Assert.AreEqual(RaidStance.Reckless, RaidMoraleRules.Stance(Cassian, m), "one kill pushes him over the edge");
-            Assert.Greater(RaidMoraleRules.DamageDealtMultiplier(Cassian, m), Cassian.DamageMultiplier);
-            Assert.AreEqual(RaidMoraleRules.RecklessDamageTakenMultiplier, RaidMoraleRules.DamageTakenMultiplier(Cassian, m), 1e-4f);
+            Assert.Greater(RaidMoraleRules.DamageDealtMultiplier(Cassian, m), Cassian.DamagePercent / 100f);
+            Assert.AreEqual(RaidMoraleRules.RecklessDamageTakenPercent / 100f, RaidMoraleRules.DamageTakenMultiplier(Cassian, m), 1e-4f);
         }
 
         [Test]
@@ -136,8 +137,8 @@ namespace ProjectFrontier.Raid.Tests
                 RaidMoraleEvent.AllyDown, RaidMoraleEvent.HeavyHit);
             Assert.AreEqual(RaidStance.Steady, RaidMoraleRules.Stance(Greta, m));
             Assert.IsTrue(RaidMoraleRules.FollowsOrders(Greta, m, false));
-            Assert.Less(Greta.DamageMultiplier, Tobin.DamageMultiplier);
-            Assert.Less(Greta.DamageMultiplier, Cassian.DamageMultiplier);
+            Assert.Less(Greta.DamagePercent, Tobin.DamagePercent);
+            Assert.Less(Greta.DamagePercent, Cassian.DamagePercent);
         }
 
         [Test]
@@ -160,10 +161,24 @@ namespace ProjectFrontier.Raid.Tests
         [Test]
         public void Delta_FearAndPrideScaleWithMultipliers()
         {
-            // 12 * 1.8 = 21.6 -> 22; 6 * 1.6 = 9.6 -> 10; 8 * 0.5 = 4
+            // -12 * 180% = -21.6 -> -22; 6 * 160% = 9.6 -> 10; -8 * 50% = -4
             Assert.AreEqual(-22, RaidMoraleRules.Delta(Tobin, RaidMoraleEvent.AllyDown));
             Assert.AreEqual(10, RaidMoraleRules.Delta(Cassian, RaidMoraleEvent.EnemySlain));
             Assert.AreEqual(-4, RaidMoraleRules.Delta(Greta, RaidMoraleEvent.HeavyHit));
+        }
+
+        [Test]
+        public void Scale_IntegerPercent_RoundsHalfAwayFromZero()
+        {
+            var t = new AdventurerTemperament("t", "t", 50, fearPercent: 25, pridePercent: 75, 0, 0, 0, 10, 90, false, 100);
+            Assert.AreEqual(-3, RaidMoraleRules.Delta(t, RaidMoraleEvent.AllyDown), "-12 * 25% = -3 exact");
+            Assert.AreEqual(-2, RaidMoraleRules.Delta(t, RaidMoraleEvent.HeavyHit), "-8 * 25% = -2 exact");
+            Assert.AreEqual(-3, RaidMoraleRules.Delta(t, RaidMoraleEvent.BigEnemyAppears), "-10 * 25% = -2.5 tie -> -3 away from zero (banker's would give -2)");
+            Assert.AreEqual(5, RaidMoraleRules.Delta(t, RaidMoraleEvent.EnemySlain), "6 * 75% = 4.5 tie -> 5 (banker's would give 4)");
+            Assert.AreEqual(6, RaidMoraleRules.Delta(t, RaidMoraleEvent.WaveCleared), "8 * 75% = 6 exact");
+            var big = new AdventurerTemperament("t2", "t2", 50, fearPercent: 150, pridePercent: 50, 0, 0, 0, 10, 90, false, 100);
+            Assert.AreEqual(-18, RaidMoraleRules.Delta(big, RaidMoraleEvent.AllyDown), "-12 * 150% = -18");
+            Assert.AreEqual(0.375f, RaidMoraleRules.DamageDealtMultiplier(Greta, 0), 1e-4f, "75% * 50% panicking");
         }
 
         [Test]
