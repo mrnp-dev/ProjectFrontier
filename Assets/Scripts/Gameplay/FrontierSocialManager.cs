@@ -52,6 +52,7 @@ namespace ProjectFrontier
         private bool _dirty;
         private long _localSavedAt;
         private long _cloudBaselineAt;
+        private long _cloudLastAttemptAt;
         private CloudSyncGate<SocialSaveData> _cloud;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -73,7 +74,8 @@ namespace ProjectFrontier
             State.LoadFrom(local);
             _localSavedAt = local?.savedAtUnixMs ?? 0;
             _cloudBaselineAt = Math.Max(0L, local?.cloudBaselineAt ?? 0);   // pre-#33 saves: 0 = never synced
-            _cloud = CreateCloudGate(_localSavedAt, _cloudBaselineAt);
+            _cloudLastAttemptAt = Math.Max(0L, local?.cloudLastAttemptAt ?? 0);   // pre-#55 saves: 0 = no attempt recorded
+            _cloud = CreateCloudGate(_localSavedAt, _cloudBaselineAt, _cloudLastAttemptAt);
             State.RelationshipChanged += HandleRelationshipChanged;
         }
 
@@ -223,7 +225,7 @@ namespace ProjectFrontier
         /// </summary>
         public void SaveNow(bool forceCloud)
         {
-            SocialSaveData snapshot = State.ToSaveData(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), _cloudBaselineAt);
+            SocialSaveData snapshot = State.ToSaveData(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), _cloudBaselineAt, _cloudLastAttemptAt);
             WriteLocal(snapshot);
             _localSavedAt = snapshot.savedAtUnixMs;
             _dirty = false;
@@ -234,11 +236,11 @@ namespace ProjectFrontier
         public CloudSyncGate<SocialSaveData> CloudGate => _cloud;
         public bool IsCloudReconciled => _cloud != null && _cloud.IsReconciled;
 
-        private CloudSyncGate<SocialSaveData> CreateCloudGate(long startupLocalSavedAt, long startupBaselineAt) =>
+        private CloudSyncGate<SocialSaveData> CreateCloudGate(long startupLocalSavedAt, long startupBaselineAt, long startupLastAttemptAt) =>
             new CloudSyncGate<SocialSaveData>("Social",
                 () => PlayerSave.TryLoadAsync<SocialSaveData>(CloudKey),
                 data => PlayerSave.SaveAsync(CloudKey, data),
-                () => State.ToSaveData(_localSavedAt, _cloudBaselineAt),
+                () => State.ToSaveData(_localSavedAt, _cloudBaselineAt, _cloudLastAttemptAt),
                 data => data.savedAtUnixMs,
                 AdoptCloud,
                 LiveOpsAllowsWrites,
@@ -248,7 +250,9 @@ namespace ProjectFrontier
                 () => this != null,
                 msg => Debug.LogWarning(msg),
                 startupBaselineAt,
-                HandleCloudBaselineChanged);
+                HandleCloudBaselineChanged,
+                startupLastAttemptAt,
+                HandleCloudAttemptStarted);
 
         /// <summary>
         /// Persists the new cloud baseline in the local save right away (#33). Unsaved changes are saved with a new
@@ -258,9 +262,19 @@ namespace ProjectFrontier
         {
             _cloudBaselineAt = baselineAt;
             long stamp = _dirty ? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() : _localSavedAt;
-            WriteLocal(State.ToSaveData(stamp, _cloudBaselineAt));
+            WriteLocal(State.ToSaveData(stamp, _cloudBaselineAt, _cloudLastAttemptAt));
             _localSavedAt = stamp;
             _dirty = false;
+        }
+
+        /// <summary>
+        /// A cloud push is about to start (#55): persist its stamp in the local save first, so if the reply is lost and
+        /// the app is killed, the next launch recognises the cloud copy as ours. Writes the same state that is pushed.
+        /// </summary>
+        private void HandleCloudAttemptStarted(long attemptAt)
+        {
+            _cloudLastAttemptAt = attemptAt;
+            WriteLocal(State.ToSaveData(_localSavedAt, _cloudBaselineAt, _cloudLastAttemptAt));
         }
 
         /// <summary>The cloud copy changed since this device last synced: load it (#33 baseline rule).</summary>
@@ -268,7 +282,9 @@ namespace ProjectFrontier
         {
             State.LoadFrom(cloud);
             cloud.cloudBaselineAt = cloud.savedAtUnixMs;
+            cloud.cloudLastAttemptAt = 0;   // the adopted copy supersedes any unacknowledged push (#55)
             _cloudBaselineAt = cloud.savedAtUnixMs;
+            _cloudLastAttemptAt = 0;
             WriteLocal(cloud);
             _localSavedAt = cloud.savedAtUnixMs;
             _dirty = false;
