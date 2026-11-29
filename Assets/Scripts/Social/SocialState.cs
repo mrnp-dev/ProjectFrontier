@@ -101,8 +101,9 @@ namespace ProjectFrontier.Social
     public sealed class SocialState
     {
         /// <summary>2: adds long-term NPC memories (#42). Version 1 saves load with no memories.
-        /// 3: adds <c>cloudBaselineAt</c> (#33). Older saves load with 0 (never synced).</summary>
-        public const int CurrentSaveVersion = 3;
+        /// 3: adds <c>cloudBaselineAt</c> (#33). Older saves load with 0 (never synced).
+        /// 4: adds <c>cloudLastAttemptAt</c> (#55). Older saves load with 0 (no attempt recorded).</summary>
+        public const int CurrentSaveVersion = 4;
 
         private readonly Dictionary<string, Relationship> _relationships = new Dictionary<string, Relationship>();
         private readonly List<Rumor> _rumors = new List<Rumor>();
@@ -203,9 +204,9 @@ namespace ProjectFrontier.Social
 
         // ------------------------------------------------------------------ persistence
 
-        public SocialSaveData ToSaveData(long savedAtUnixMs, long cloudBaselineAt = 0)
+        public SocialSaveData ToSaveData(long savedAtUnixMs, long cloudBaselineAt = 0, long cloudLastAttemptAt = 0)
         {
-            var data = new SocialSaveData { version = CurrentSaveVersion, day = Day, lastGossipDay = LastGossipDay, savedAtUnixMs = savedAtUnixMs, cloudBaselineAt = Math.Max(0L, cloudBaselineAt) };
+            var data = new SocialSaveData { version = CurrentSaveVersion, day = Day, lastGossipDay = LastGossipDay, savedAtUnixMs = savedAtUnixMs, cloudBaselineAt = Math.Max(0L, cloudBaselineAt), cloudLastAttemptAt = Math.Max(0L, cloudLastAttemptAt) };
             foreach (var rel in _relationships.Values)
             {
                 data.relationships.Add(new RelationshipRecord
@@ -275,6 +276,8 @@ namespace ProjectFrontier.Social
         public long savedAtUnixMs;
         /// <summary>savedAt of the cloud copy this device last adopted or pushed (0 = never synced). #33</summary>
         public long cloudBaselineAt;
+        /// <summary>savedAt of the last cloud push this device started (0 = none recorded). #55</summary>
+        public long cloudLastAttemptAt;
         public List<RelationshipRecord> relationships = new List<RelationshipRecord>();
         public List<string> metNpcIds = new List<string>();
         public List<Rumor> rumors = new List<Rumor>();
