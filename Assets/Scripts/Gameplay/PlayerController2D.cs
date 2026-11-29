@@ -3,6 +3,12 @@ using UnityEngine.InputSystem;
 
 namespace ProjectFrontier
 {
+    /// <summary>Replaces the player's rectangular world-bounds clamp while set (#21: dungeon wall collision).</summary>
+    public interface IPlayerMoveConstraint
+    {
+        Vector2 Constrain(Vector2 from, Vector2 to);
+    }
+
     /// <summary>
     /// Touch-first 2D pixel-art player controller supporting Virtual Joystick, New Input System keyboard/gamepad,
     /// and programmatic input override for verification.
@@ -11,6 +17,18 @@ namespace ProjectFrontier
     public class PlayerController2D : MonoBehaviour
     {
         public static PlayerController2D Instance { get; private set; }
+
+        /// <summary>When set (e.g. inside the Frontier Ruins), movement goes through it instead of <see cref="worldBoundsMin"/>/<see cref="worldBoundsMax"/>.</summary>
+        public IPlayerMoveConstraint MoveConstraint { get; set; }
+
+        /// <summary>Moves the player instantly (zone travel). Clears velocity so nothing carries over.</summary>
+        public void Teleport(Vector2 position)
+        {
+            _currentVelocity = Vector2.zero;
+            if (_rb != null) _rb.position = position;
+            transform.position = new Vector3(position.x, position.y, transform.position.z);
+            _motion?.SetMotionState(Vector2.zero, moveSpeed);
+        }
 
         [Header("Movement")]
         public float moveSpeed = 4.2f;
@@ -106,6 +124,11 @@ namespace ProjectFrontier
                     case HomesteadStationKind.GuildLedger:
                         FrontierGuildUI.Instance?.Open(GuildModalTab.Rank);
                         break;
+                    case HomesteadStationKind.RuinsGate:
+                    case HomesteadStationKind.DungeonStairs:
+                    case HomesteadStationKind.DungeonExit:
+                        FrontierDungeonManager.Instance?.UseStation(_nearestStation);
+                        break;
                 }
                 return;
             }
@@ -186,8 +209,15 @@ namespace ProjectFrontier
             if (loop == null || loop.State != RunState.Running || loop.DialogueOpen || FrontierFarmUI.IsAnyModalOpen || FrontierGuildUI.IsAnyModalOpen) return;
 
             Vector2 nextPos = _rb.position + _currentVelocity * Time.fixedDeltaTime;
-            nextPos.x = Mathf.Clamp(nextPos.x, worldBoundsMin.x, worldBoundsMax.x);
-            nextPos.y = Mathf.Clamp(nextPos.y, worldBoundsMin.y, worldBoundsMax.y);
+            if (MoveConstraint != null)
+            {
+                nextPos = MoveConstraint.Constrain(_rb.position, nextPos);
+            }
+            else
+            {
+                nextPos.x = Mathf.Clamp(nextPos.x, worldBoundsMin.x, worldBoundsMax.x);
+                nextPos.y = Mathf.Clamp(nextPos.y, worldBoundsMin.y, worldBoundsMax.y);
+            }
             _rb.MovePosition(nextPos);
         }
 

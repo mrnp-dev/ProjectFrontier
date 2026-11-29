@@ -9,7 +9,13 @@ namespace ProjectFrontier
         PipShop = 1,
         RestBed = 2,
         GuildBoard = 3,
-        GuildLedger = 4
+        GuildLedger = 4,
+        /// <summary>Frontier Ruins entrance at the east end of the village road (#21).</summary>
+        RuinsGate = 5,
+        /// <summary>Stairs down to the next ruins floor (#21).</summary>
+        DungeonStairs = 6,
+        /// <summary>Waystone back to Oakhaven; on floor 3 also the way out after the mini-boss (#21).</summary>
+        DungeonExit = 7
     }
 
     /// <summary>
@@ -76,6 +82,9 @@ namespace ProjectFrontier
             HomesteadStationKind.RestBed => "REST",
             HomesteadStationKind.GuildBoard => "BOUNTIES",
             HomesteadStationKind.GuildLedger => "RANK",
+            HomesteadStationKind.RuinsGate => "RUINS",
+            HomesteadStationKind.DungeonStairs => "DESCEND",
+            HomesteadStationKind.DungeonExit => "LEAVE",
             _ => "USE"
         };
 
@@ -86,6 +95,9 @@ namespace ProjectFrontier
             HomesteadStationKind.RestBed => FrontierPalette.ElderIndigo,
             HomesteadStationKind.GuildBoard => FrontierPalette.GuildNavy,
             HomesteadStationKind.GuildLedger => FrontierPalette.HearthGold,
+            HomesteadStationKind.RuinsGate => FrontierPalette.FrontierTeal,
+            HomesteadStationKind.DungeonStairs => FrontierPalette.VeteranMoss,
+            HomesteadStationKind.DungeonExit => FrontierPalette.FrontierTeal,
             _ => FrontierPalette.FrontierTeal
         };
     }

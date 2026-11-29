@@ -22,6 +22,7 @@ namespace ProjectFrontier
         private static void ResetCache()
         {
             Cache.Clear();
+            _ruinsTiles = null;
         }
 
         public static Sprite GetSolidUiSprite() => GetOrBuild("ui_solid", 4, 4, (w, h, px) =>
@@ -912,6 +913,149 @@ namespace ProjectFrontier
                 FillRect(px, w, h, 6, 12, 2, 5, FrontierPalette.HearthGold);
                 FillRect(px, w, h, 5, 14, 4, 2, FrontierPalette.HearthGold);
                 SetPx(px, w, h, 6, 17, FrontierPalette.CreamParchment);
+                ApplyOutline(px, w, h, FrontierPalette.InkDark);
+            });
+        }
+
+        // ------------------------------------------------------------------ Frontier Ruins (#21)
+
+        /// <summary>
+        /// All Frontier Ruins floor/wall tiles in ONE 16-px-row texture, so a chunk-mode TilemapRenderer draws a whole
+        /// floor in a single batch. Index: 0-2 floor variants (2 = mossy), 3 wall top, 4 wall face.
+        /// </summary>
+        public static Sprite[] GetRuinsTileSprites()
+        {
+            if (_ruinsTiles != null && _ruinsTiles[0] != null) return _ruinsTiles;
+            const int n = 5, t = 16;
+            int w = n * t, h = t;
+            var px = new Color[w * h];
+            var rng = new System.Random(2101);
+
+            for (int i = 0; i < 3; i++)
+            {
+                int ox = i * t;
+                FillRect(px, w, h, ox, 0, t, t, FrontierPalette.ForgeSoot);
+                // flagstone seams
+                FillRect(px, w, h, ox, 0, t, 1, FrontierPalette.SlatePanel);
+                FillRect(px, w, h, ox, 8, t, 1, FrontierPalette.SlatePanel);
+                FillRect(px, w, h, ox + (i == 1 ? 5 : 10), 1, 1, 7, FrontierPalette.SlatePanel);
+                FillRect(px, w, h, ox + (i == 1 ? 11 : 3), 9, 1, 7, FrontierPalette.SlatePanel);
+                for (int k = 0; k < 7; k++) SetPx(px, w, h, ox + rng.Next(0, t), rng.Next(0, t), FrontierPalette.CobbleStone);
+                if (i == 2)
+                {
+                    for (int k = 0; k < 14; k++) SetPx(px, w, h, ox + rng.Next(0, t), rng.Next(0, t), k % 3 == 0 ? FrontierPalette.MeadowMoss : FrontierPalette.VeteranMoss);
+                }
+            }
+
+            int top = 3 * t;   // wall top: dark rubble mass
+            FillRect(px, w, h, top, 0, t, t, FrontierPalette.SlatePanel);
+            for (int k = 0; k < 10; k++) SetPx(px, w, h, top + rng.Next(0, t), rng.Next(0, t), FrontierPalette.InkDark);
+            for (int k = 0; k < 5; k++) SetPx(px, w, h, top + rng.Next(0, t), rng.Next(0, t), FrontierPalette.DeepPine);
+
+            int face = 4 * t;  // wall face: weathered ruin bricks with a moss lip
+            FillRect(px, w, h, face, 0, t, t, FrontierPalette.CobbleStone);
+            for (int row = 0; row < 4; row++)
+            {
+                int y = row * 4;
+                FillRect(px, w, h, face, y, t, 1, FrontierPalette.ForgeSoot);
+                int off = (row % 2) * 4;
+                for (int x = off; x < t; x += 8) FillRect(px, w, h, face + x, y + 1, 1, 3, FrontierPalette.ForgeSoot);
+            }
+            FillRect(px, w, h, face, t - 2, t, 2, FrontierPalette.VeteranMoss);
+            SetPx(px, w, h, face + 3, t - 3, FrontierPalette.VeteranMoss);
+            SetPx(px, w, h, face + 11, t - 3, FrontierPalette.MeadowMoss);
+
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, mipChain: false)
+            {
+                name = "ruins_tiles",
+                filterMode = FilterMode.Point,
+                wrapMode = TextureWrapMode.Clamp
+            };
+            tex.SetPixels(px);
+            tex.Apply(updateMipmaps: false, makeNoLongerReadable: true);
+
+            _ruinsTiles = new Sprite[n];
+            for (int i = 0; i < n; i++)
+            {
+                _ruinsTiles[i] = Sprite.Create(tex, new Rect(i * t, 0, t, t), new Vector2(0.5f, 0.5f), PPU, 0, SpriteMeshType.FullRect);
+                _ruinsTiles[i].name = "ruins_tile_" + i;
+            }
+            return _ruinsTiles;
+        }
+
+        private static Sprite[] _ruinsTiles;
+
+        /// <summary>Stone arch with a teal glow: the Frontier Ruins entrance at the east end of the village road.</summary>
+        public static Sprite GetRuinsGateSprite()
+        {
+            return GetOrBuild("prop_ruins_gate", 24, 28, (w, h, px) =>
+            {
+                FillRect(px, w, h, 2, 0, 5, 22, FrontierPalette.CobbleStone);    // left pillar
+                FillRect(px, w, h, 17, 0, 5, 22, FrontierPalette.CobbleStone);   // right pillar
+                FillRect(px, w, h, 1, 20, 22, 6, FrontierPalette.CobbleStone);   // lintel
+                FillRect(px, w, h, 7, 0, 10, 20, FrontierPalette.InkDark);       // dark passage
+                FillRect(px, w, h, 9, 2, 6, 14, FrontierPalette.FrontierTeal);   // glow
+                FillRect(px, w, h, 11, 4, 2, 9, FrontierPalette.CreamParchment);
+                for (int y = 3; y < 20; y += 5) { FillRect(px, w, h, 2, y, 5, 1, FrontierPalette.ForgeSoot); FillRect(px, w, h, 17, y, 5, 1, FrontierPalette.ForgeSoot); }
+                FillRect(px, w, h, 1, 24, 22, 2, FrontierPalette.VeteranMoss);   // moss on the lintel
+                FillRect(px, w, h, 3, 21, 2, 3, FrontierPalette.MeadowMoss);
+                FillRect(px, w, h, 18, 15, 2, 4, FrontierPalette.MeadowMoss);
+                ApplyOutline(px, w, h, FrontierPalette.InkDark);
+            });
+        }
+
+        /// <summary>Stairs down to the next ruins floor.</summary>
+        public static Sprite GetRuinsStairsSprite()
+        {
+            return GetOrBuild("prop_ruins_stairs", 16, 16, (w, h, px) =>
+            {
+                FillRect(px, w, h, 1, 1, 14, 14, FrontierPalette.CobbleStone);
+                FillRect(px, w, h, 3, 3, 10, 10, FrontierPalette.InkDark);
+                FillRect(px, w, h, 3, 11, 10, 2, FrontierPalette.ForgeSoot);
+                FillRect(px, w, h, 4, 8, 8, 2, FrontierPalette.SlatePanel);
+                FillRect(px, w, h, 5, 5, 6, 2, FrontierPalette.DeepPine);
+                SetPx(px, w, h, 2, 14, FrontierPalette.VeteranMoss);
+                SetPx(px, w, h, 13, 2, FrontierPalette.VeteranMoss);
+                ApplyOutline(px, w, h, FrontierPalette.InkDark);
+            });
+        }
+
+        /// <summary>Glowing waystone: always-available way back to Oakhaven (and the boss-floor way out).</summary>
+        public static Sprite GetRuinsWaystoneSprite()
+        {
+            return GetOrBuild("prop_ruins_waystone", 14, 20, (w, h, px) =>
+            {
+                FillRect(px, w, h, 2, 0, 10, 3, FrontierPalette.ForgeSoot);
+                FillRect(px, w, h, 3, 3, 8, 14, FrontierPalette.CobbleStone);
+                FillRect(px, w, h, 4, 17, 6, 2, FrontierPalette.CobbleStone);
+                FillRect(px, w, h, 6, 6, 2, 8, FrontierPalette.FrontierTeal);   // rune
+                FillRect(px, w, h, 5, 9, 4, 2, FrontierPalette.FrontierTeal);
+                SetPx(px, w, h, 6, 10, FrontierPalette.CreamParchment);
+                FillRect(px, w, h, 3, 3, 2, 3, FrontierPalette.VeteranMoss);
+                ApplyOutline(px, w, h, FrontierPalette.InkDark);
+            });
+        }
+
+        /// <summary>Mossback Warden, the floor-3 mini-boss: a squat, moss-grown stone guardian with a teal core.</summary>
+        public static Sprite GetMossbackWardenSprite()
+        {
+            return GetOrBuild("boss_mossback_warden", 28, 26, (w, h, px) =>
+            {
+                FillRect(px, w, h, 4, 0, 6, 5, FrontierPalette.ForgeSoot);     // feet
+                FillRect(px, w, h, 18, 0, 6, 5, FrontierPalette.ForgeSoot);
+                FillRect(px, w, h, 5, 4, 18, 14, FrontierPalette.CobbleStone); // body
+                FillRect(px, w, h, 0, 6, 5, 10, FrontierPalette.CobbleStone);  // arms
+                FillRect(px, w, h, 23, 6, 5, 10, FrontierPalette.CobbleStone);
+                FillRect(px, w, h, 8, 17, 12, 7, FrontierPalette.CobbleStone); // head
+                FillRect(px, w, h, 10, 20, 3, 2, FrontierPalette.FrontierTeal); // eyes
+                FillRect(px, w, h, 15, 20, 3, 2, FrontierPalette.FrontierTeal);
+                FillRect(px, w, h, 12, 9, 4, 4, FrontierPalette.FrontierTeal); // core
+                FillRect(px, w, h, 13, 10, 2, 2, FrontierPalette.CreamParchment);
+                FillRect(px, w, h, 5, 15, 18, 3, FrontierPalette.VeteranMoss); // moss mantle
+                FillRect(px, w, h, 7, 23, 14, 3, FrontierPalette.VeteranMoss);
+                FillRect(px, w, h, 0, 13, 5, 3, FrontierPalette.MeadowMoss);
+                FillRect(px, w, h, 23, 13, 5, 3, FrontierPalette.MeadowMoss);
+                for (int x = 6; x < 22; x += 4) SetPx(px, w, h, x, 7, FrontierPalette.ForgeSoot);
                 ApplyOutline(px, w, h, FrontierPalette.InkDark);
             });
         }
