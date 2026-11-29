@@ -226,8 +226,9 @@ namespace ProjectFrontier
         public void SaveNow(bool forceCloud)
         {
             SocialSaveData snapshot = State.ToSaveData(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), _cloudBaselineAt, _cloudLastAttemptAt);
-            WriteLocal(snapshot);
-            _localSavedAt = snapshot.savedAtUnixMs;
+            bool written = WriteLocal(snapshot);
+            _localSavedAt = LocalSaveStamp.Next(_localSavedAt, written, snapshot.savedAtUnixMs);
+            if (!written) return;   // #60: keep the old stamp and push nothing under a failed one
             _dirty = false;
             _cloud?.RequestWrite(forceCloud);
         }
@@ -262,8 +263,9 @@ namespace ProjectFrontier
         {
             _cloudBaselineAt = baselineAt;
             long stamp = _dirty ? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() : _localSavedAt;
-            WriteLocal(State.ToSaveData(stamp, _cloudBaselineAt, _cloudLastAttemptAt));
-            _localSavedAt = stamp;
+            bool written = WriteLocal(State.ToSaveData(stamp, _cloudBaselineAt, _cloudLastAttemptAt));
+            _localSavedAt = LocalSaveStamp.Next(_localSavedAt, written, stamp);
+            if (!written) return;   // #60: keep the old stamp and push nothing under a failed one
             _dirty = false;
         }
 
@@ -285,8 +287,9 @@ namespace ProjectFrontier
             cloud.cloudLastAttemptAt = 0;   // the adopted copy supersedes any unacknowledged push (#55)
             _cloudBaselineAt = cloud.savedAtUnixMs;
             _cloudLastAttemptAt = 0;
-            WriteLocal(cloud);
-            _localSavedAt = cloud.savedAtUnixMs;
+            bool written = WriteLocal(cloud);
+            _localSavedAt = LocalSaveStamp.Next(_localSavedAt, written, cloud.savedAtUnixMs);
+            if (!written) return;   // #60: keep the old stamp and push nothing under a failed one
             _dirty = false;
             Debug.Log("[Social] Progress restored from cloud.");
         }
@@ -309,7 +312,8 @@ namespace ProjectFrontier
             return null;
         }
 
-        private void WriteLocal(SocialSaveData data)
+        /// <summary>Returns false if the write failed; callers must then keep their old stamp (#60).</summary>
+        private bool WriteLocal(SocialSaveData data)
         {
             try
             {
@@ -318,10 +322,12 @@ namespace ProjectFrontier
                 File.WriteAllText(tmp, JsonUtility.ToJson(data));
                 if (File.Exists(_localPath)) File.Delete(_localPath);
                 File.Move(tmp, _localPath);
+                return true;
             }
             catch (Exception e)
             {
                 Debug.LogWarning($"[Social] Local save failed: {e.Message}");
+                return false;
             }
         }
 
