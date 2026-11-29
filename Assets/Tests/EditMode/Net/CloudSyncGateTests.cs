@@ -259,7 +259,7 @@ namespace ProjectFrontier.Net.Tests
 
             Assert.IsTrue(gate.IsReconciled);
             Assert.AreEqual(CloudReconcileAction.PushLocal, gate.LastAction);
-            CollectionAssert.AreEqual(new[] { "read", "read", "write" }, h.Log);
+            CollectionAssert.AreEqual(new[] { "read", "read", "attempt", "write" }, h.Log);   // #55: the attempt stamp is persisted before the cloud call
             Assert.AreEqual(1, h.Writes.Count);
             Assert.AreEqual("played", h.Writes[0].tag);
             Assert.AreEqual(300, h.Writes[0].savedAt);
