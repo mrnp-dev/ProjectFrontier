@@ -109,7 +109,8 @@ namespace ProjectFrontier.Guild
             {
                 LlmCompletion completion = await _provider.CompleteAsync(req, linkedCts.Token);
                 ConnectionReports.Success(ConnectionSource.Llm);
-                _usage?.RecordFeature(FeatureTag, completion?.PromptTokens ?? req.EstimatedInputTokens, completion?.CompletionTokens ?? 0, false);
+                int promptTokens = completion != null && completion.PromptTokens > 0 ? completion.PromptTokens : req.EstimatedInputTokens;
+                _usage?.RecordFeature(FeatureTag, promptTokens, completion?.CompletionTokens ?? 0, false);
                 string parsed = ParseFlavor(completion?.Text);
                 if (!string.IsNullOrWhiteSpace(parsed))
                     return new BountyFlavorResult(parsed, false, null, _provider.Name);
