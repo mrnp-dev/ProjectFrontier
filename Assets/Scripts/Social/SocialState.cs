@@ -204,6 +204,9 @@ namespace ProjectFrontier.Social
 
         // ------------------------------------------------------------------ persistence
 
+        /// <summary>Opaque raid-state JSON (#24) carried in this save; owned by the raid manager. Null = no raid state.</summary>
+        public string RaidJson { get; set; }
+
         public SocialSaveData ToSaveData(long savedAtUnixMs, long cloudBaselineAt = 0, long cloudLastAttemptAt = 0)
         {
             var data = new SocialSaveData { version = CurrentSaveVersion, day = Day, lastGossipDay = LastGossipDay, savedAtUnixMs = savedAtUnixMs, cloudBaselineAt = Math.Max(0L, cloudBaselineAt), cloudLastAttemptAt = Math.Max(0L, cloudLastAttemptAt) };
@@ -217,6 +220,7 @@ namespace ProjectFrontier.Social
             data.metNpcIds.AddRange(_met);
             foreach (var r in _rumors) data.rumors.Add(r.Clone());
             data.memories = Memory.ToSaveList();
+            data.raid = RaidJson;
             return data;
         }
 
@@ -229,7 +233,9 @@ namespace ProjectFrontier.Social
             Memory.Clear();
             Day = 1;
             LastGossipDay = 0;
+            RaidJson = null;
             if (data == null) return;
+            RaidJson = string.IsNullOrEmpty(data.raid) ? null : data.raid;
 
             Day = Math.Max(1, data.day);
             LastGossipDay = Math.Clamp(data.lastGossipDay, 0, Day);
@@ -282,6 +288,9 @@ namespace ProjectFrontier.Social
         public List<string> metNpcIds = new List<string>();
         public List<Rumor> rumors = new List<Rumor>();
         public List<MemoryFact> memories = new List<MemoryFact>();
+        /// <summary>Day 5 raid state (#24) as JSON written by the Raid assembly. Optional: saves from before #24 have it
+        /// null/empty and load as an idle raid. No save version bump.</summary>
+        public string raid;
 
         /// <summary>Cloud vs local reconcile: the most recently saved snapshot wins; null loses.</summary>
         public static SocialSaveData PickNewest(SocialSaveData a, SocialSaveData b)

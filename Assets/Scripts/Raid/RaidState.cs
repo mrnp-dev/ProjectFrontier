@@ -22,6 +22,8 @@ namespace ProjectFrontier.Raid
         public int outcome;             // RaidOutcome, valid once Resolved
         public string[] fighterIds = Array.Empty<string>();
         public int[] morale = Array.Empty<int>();
+        public int damagedBuildings;    // repaired overnight; cosmetic/toast only, never costs the player anything
+        public bool aftermathApplied;   // guards against paying the aftermath twice across save/load
 
         public RaidPhase Phase { get => (RaidPhase)phase; set => phase = (int)value; }
         public RaidOutcome Outcome { get => (RaidOutcome)outcome; set => outcome = (int)value; }
@@ -63,6 +65,7 @@ namespace ProjectFrontier.Raid
                 morale = fixedMorale;
             }
             for (int i = 0; i < morale.Length; i++) morale[i] = RaidMoraleRules.ClampMorale(morale[i]);
+            damagedBuildings = Math.Clamp(damagedBuildings, 0, RaidOutcomeRules.MaxDamagedBuildings);
             wavesTotal = Math.Max(1, wavesTotal);
             wave = Math.Clamp(wave, 0, wavesTotal - 1);
             townIntegrity = Math.Clamp(townIntegrity, 0, 100);
