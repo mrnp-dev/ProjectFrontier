@@ -10,6 +10,14 @@ namespace ProjectFrontier.Farm.Tests
         private const long BaseTimeMs = 1_795_800_000_000L;
 
         [Test]
+        public void FarmSave_RaidAftermathMarker_RoundTripsAndOldSavesLoadAsZero()
+        {
+            var d = new FarmSaveData { lastRaidAftermathKey = 4 };
+            Assert.AreEqual(4, UnityEngine.JsonUtility.FromJson<FarmSaveData>(UnityEngine.JsonUtility.ToJson(d)).lastRaidAftermathKey);
+            Assert.AreEqual(0, UnityEngine.JsonUtility.FromJson<FarmSaveData>("{\"version\":4,\"lastDay\":21}").lastRaidAftermathKey);   // #75: old save, no version bump
+        }
+
+        [Test]
         public void ChunkedGrid_AllocatesChunksLazilyAcrossBoundaries()
         {
             var grid = new ChunkedFarmGrid(chunksX: 2, chunksY: 1);

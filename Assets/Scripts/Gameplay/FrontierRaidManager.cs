@@ -156,7 +156,14 @@ namespace ProjectFrontier
             {
                 int gold = FrontierFarmManager.Instance != null ? FrontierFarmManager.Instance.Inventory.Gold : 0;
                 after = RaidOutcomeRules.Aftermath(outcome, gold, State.townIntegrity);
-                ApplyAftermath(after);
+                int key = RaidAftermathLedger.KeyFor(State);
+                var farm = FrontierFarmManager.Instance;
+                int marker = farm != null ? farm.LastRaidAftermathKey : 0;
+                if (RaidAftermathLedger.ShouldApply(false, marker, key))
+                {
+                    ApplyAftermath(after);
+                    if (farm != null) farm.CommitRaidAftermath(key);   // coins + marker hit disk together, BEFORE the raid result (#75)
+                }
                 State.aftermathApplied = true;
                 State.damagedBuildings = after.DamagedBuildings;
             }

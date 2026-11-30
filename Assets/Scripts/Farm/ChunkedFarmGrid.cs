@@ -107,6 +107,8 @@ namespace ProjectFrontier.Farm
         /// <summary>savedAt of the last cloud push this device started (0 = none recorded; older saves load as 0). #55</summary>
         public long cloudLastAttemptAt;
         public int lastDay;
+        /// <summary>Raid key whose aftermath coins this save already includes (0 = none; older saves load as 0). #75, optional field, no version bump.</summary>
+        public int lastRaidAftermathKey;
         public InventorySaveData inventory = new InventorySaveData();
         public List<PlotSaveEntry> plots = new List<PlotSaveEntry>();
         /// <summary>The companion (#23). Saves from before #23 load with an empty species: no pet yet.</summary>
