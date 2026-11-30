@@ -100,7 +100,7 @@ namespace ProjectFrontier
             if (State == null) return;
             if (RaidRunning) return;   // never swap state under a live raid
             RaidPhase before = State.Phase;
-            RaidPhase after = State.OnNewDay(day);
+            RaidPhase after = RaidFeature.OnDay(RaidFeature.Enabled, State, day);   // #86: off = no new raid, old one dropped quietly
             if (after == RaidPhase.Warned && before != RaidPhase.Warned)
                 Announce("Scouts spotted raiders heading for town. They will come tomorrow.");
             if (after == RaidPhase.Active) StartOrResumeRaid();
@@ -290,7 +290,7 @@ namespace ProjectFrontier
         /// <summary>Dev-only (compiled out of release builds): start the raid now, whatever the day.</summary>
         public void DebugTriggerRaid()
         {
-            if (RaidRunning) return;
+            if (!RaidFeature.Enabled || RaidRunning) return;   // #86: F9 only works while the raid feature is on
             State = new RaidState { seed = NewSeed(), plannedDay = _lastDay };
             State.Phase = RaidPhase.Active;
             StartOrResumeRaid();
