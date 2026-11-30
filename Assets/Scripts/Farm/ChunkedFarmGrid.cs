@@ -109,6 +109,8 @@ namespace ProjectFrontier.Farm
         public int lastDay;
         /// <summary>Energy 0..100 (#69). -1 = not saved: saves from before #69 load with full energy. Optional field, no version bump.</summary>
         public int energy = -1;
+        /// <summary>Raid key whose aftermath coins this save already includes (0 = none; older saves load as 0). #75, optional field, no version bump.</summary>
+        public int lastRaidAftermathKey;
         public InventorySaveData inventory = new InventorySaveData();
         public List<PlotSaveEntry> plots = new List<PlotSaveEntry>();
         /// <summary>The companion (#23). Saves from before #23 load with an empty species: no pet yet.</summary>

@@ -49,6 +49,15 @@ namespace ProjectFrontier
         public InventoryState Inventory { get; private set; }
         /// <summary>Energy bar state (#69).</summary>
         public EnergyState Energy { get; } = new EnergyState();
+        /// <summary>Raid key whose aftermath coins are already in this farm's save (#75).</summary>
+        public int LastRaidAftermathKey { get; private set; }
+
+        /// <summary>Record that the raid's coins are applied and write the farm save at once (#75: coins and marker land in one file write).</summary>
+        public void CommitRaidAftermath(int raidKey)
+        {
+            LastRaidAftermathKey = raidKey;
+            SaveNow(forceCloud: false);
+        }
         /// <summary>The player's companion (#23); saved in the same farm slot as the inventory.</summary>
         public PetState Pet { get; private set; }
         public string LastSaveStatus => _cloud != null ? _cloud.LastStatus : "Local cache";
@@ -108,6 +117,7 @@ namespace ProjectFrontier
             {
                 Inventory.LoadFrom(local.inventory);
                 Energy.LoadFrom(local.energy);   // old saves: -1 = full
+                LastRaidAftermathKey = Math.Max(0, local.lastRaidAftermathKey);
                 Pet.LoadFrom(local.pet);
                 Grid.LoadFromSaveData(local.plots);
                 _localSavedAt = local.savedAtUnixMs;
@@ -850,6 +860,7 @@ namespace ProjectFrontier
                 cloudLastAttemptAt = _cloudLastAttemptAt,
                 lastDay = CurrentDay,
                 energy = Energy.Current,
+                lastRaidAftermathKey = LastRaidAftermathKey,
                 inventory = Inventory.ToSaveData(),
                 pet = Pet.ToSaveData()
             };
@@ -913,6 +924,7 @@ namespace ProjectFrontier
         {
             Inventory.LoadFrom(cloud.inventory);
             Energy.LoadFrom(cloud.energy);
+            LastRaidAftermathKey = Math.Max(0, cloud.lastRaidAftermathKey);
             Pet.LoadFrom(cloud.pet);
             Pet.CatchUpDays(CurrentDay);
             Grid.LoadFromSaveData(cloud.plots);
