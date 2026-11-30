@@ -47,6 +47,8 @@ namespace ProjectFrontier
 
         public ChunkedFarmGrid Grid { get; private set; }
         public InventoryState Inventory { get; private set; }
+        /// <summary>Energy bar state (#69).</summary>
+        public EnergyState Energy { get; } = new EnergyState();
         /// <summary>Raid key whose aftermath coins are already in this farm's save (#75).</summary>
         public int LastRaidAftermathKey { get; private set; }
 
@@ -114,6 +116,7 @@ namespace ProjectFrontier
             if (local != null)
             {
                 Inventory.LoadFrom(local.inventory);
+                Energy.LoadFrom(local.energy);   // old saves: -1 = full
                 LastRaidAftermathKey = Math.Max(0, local.lastRaidAftermathKey);
                 Pet.LoadFrom(local.pet);
                 Grid.LoadFromSaveData(local.plots);
@@ -126,6 +129,8 @@ namespace ProjectFrontier
             Grid.PlotChanged += HandlePlotChanged;
             Inventory.Changed += HandleInventoryChanged;
             Pet.Changed += HandlePetChanged;
+            Energy.BecameTired += HandleBecameTired;
+            EnergyHud.Create(transform, Energy);
             Pet.CatchUpDays(CurrentDay);
 
             BindOrCreatePlotVisuals();
@@ -260,6 +265,7 @@ namespace ProjectFrontier
             if (result.Succeeded)
             {
                 _dirty = true;
+                if (TryEnergyAction(result.Action, out EnergyAction spent)) Energy.Spend(spent);   // after the action succeeded; never blocks (#69)
                 PlayerController2D.Instance?.Motion?.PlayPickupPop();
                 if (result.Action == PlotActionKind.Harvest)
                 {
@@ -561,9 +567,47 @@ namespace ProjectFrontier
 
         public float GetMovementSpeedMultiplier()
         {
-            if (Inventory == null || Inventory.ActiveBuffs.Count == 0) return 1f;
-            return 1f + Inventory.GetBuffBonus(BuffKind.Swiftness, NowUnixMs);
+            float tired = EnergyRules.SpeedMultiplier(Energy.Current);   // 0 energy = slower, never stopped (#69)
+            if (Inventory == null || Inventory.ActiveBuffs.Count == 0) return tired;
+            return (1f + Inventory.GetBuffBonus(BuffKind.Swiftness, NowUnixMs)) * tired;
         }
+
+        private static bool TryEnergyAction(PlotActionKind kind, out EnergyAction action)
+        {
+            switch (kind)
+            {
+                case PlotActionKind.Till: action = EnergyAction.Till; return true;
+                case PlotActionKind.Plant: action = EnergyAction.Plant; return true;
+                case PlotActionKind.Water: action = EnergyAction.Water; return true;
+                case PlotActionKind.Harvest: action = EnergyAction.Harvest; return true;
+                default: action = default; return false;
+            }
+        }
+
+        /// <summary>A combat swing costs a little energy (#69). Never blocks the swing.</summary>
+        public void SpendEnergy(EnergyAction action)
+        {
+            Energy.Spend(action);
+            _dirty = true;
+        }
+
+        /// <summary>Eat a crop/herb for a partial energy refill (#69).</summary>
+        public bool EatItem(string itemId, out string message)
+        {
+            message = string.Empty;
+            ItemDef def = Inventory != null ? ItemCatalog.GetItem(itemId) : null;
+            int restore = def != null ? EnergyRules.FoodRestore(def.Category) : 0;
+            if (restore <= 0 || !Inventory.TryConsumeItem(itemId, 1)) { message = "NOTHING TO EAT"; StatusFeedback?.Invoke(message); return false; }
+            Energy.Restore(restore);
+            _dirty = true;
+            message = $"ATE {def.DisplayName.ToUpperInvariant()}  +{restore} ENERGY";
+            SynthAudioManager.Instance?.PlayPickup();
+            SaveNow(forceCloud: false);
+            StatusFeedback?.Invoke(message);
+            return true;
+        }
+
+        private void HandleBecameTired() => StatusFeedback?.Invoke("TIRED... REST OR EAT SOMETHING");
 
         public float GetCombatMightMultiplier()
         {
@@ -602,6 +646,7 @@ namespace ProjectFrontier
         private void HandleDayAdvanced(int newDay)
         {
             if (Grid == null) return;
+            if (Energy.Current < EnergyRules.MaxEnergy) { Energy.RestoreFull(); _dirty = true; }   // a night's sleep (#69)
             int changed = Grid.CatchUpAll(newDay, NowUnixMs);
             if (Pet != null && Pet.CatchUpDays(newDay) > 0) changed++;
             if (changed > 0)
@@ -814,6 +859,7 @@ namespace ProjectFrontier
                 cloudBaselineAt = _cloudBaselineAt,
                 cloudLastAttemptAt = _cloudLastAttemptAt,
                 lastDay = CurrentDay,
+                energy = Energy.Current,
                 lastRaidAftermathKey = LastRaidAftermathKey,
                 inventory = Inventory.ToSaveData(),
                 pet = Pet.ToSaveData()
@@ -877,6 +923,7 @@ namespace ProjectFrontier
         private void AdoptCloud(FarmSaveData cloud)
         {
             Inventory.LoadFrom(cloud.inventory);
+            Energy.LoadFrom(cloud.energy);
             LastRaidAftermathKey = Math.Max(0, cloud.lastRaidAftermathKey);
             Pet.LoadFrom(cloud.pet);
             Pet.CatchUpDays(CurrentDay);

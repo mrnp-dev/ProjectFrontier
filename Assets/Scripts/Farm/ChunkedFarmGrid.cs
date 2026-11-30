@@ -107,6 +107,8 @@ namespace ProjectFrontier.Farm
         /// <summary>savedAt of the last cloud push this device started (0 = none recorded; older saves load as 0). #55</summary>
         public long cloudLastAttemptAt;
         public int lastDay;
+        /// <summary>Energy 0..100 (#69). -1 = not saved: saves from before #69 load with full energy. Optional field, no version bump.</summary>
+        public int energy = -1;
         /// <summary>Raid key whose aftermath coins this save already includes (0 = none; older saves load as 0). #75, optional field, no version bump.</summary>
         public int lastRaidAftermathKey;
         public InventorySaveData inventory = new InventorySaveData();
