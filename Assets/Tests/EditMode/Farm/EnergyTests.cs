@@ -79,5 +79,30 @@ namespace ProjectFrontier.Farm.Tests
             e.LoadFrom(9999); Assert.AreEqual(EnergyRules.MaxEnergy, e.Current);   // corrupt high clamps
             e.LoadFrom(0); Assert.AreEqual(0, e.Current);                          // a real zero stays zero
         }
+
+        [Test]
+        public void BarMath_FillFraction_ClampsAndHandlesZeroMax()
+        {
+            Assert.AreEqual(0.5f, EnergyBarMath.FillFraction(50, 100), 1e-6f);
+            Assert.AreEqual(0f, EnergyBarMath.FillFraction(-10, 100), 1e-6f);
+            Assert.AreEqual(1f, EnergyBarMath.FillFraction(250, 100), 1e-6f);
+            Assert.AreEqual(0f, EnergyBarMath.FillFraction(50, 0), 1e-6f);
+        }
+
+        [Test]
+        public void BarMath_FillWidth_ScalesAndClamps()
+        {
+            Assert.AreEqual(30f, EnergyBarMath.FillWidth(60f, 0.5f), 1e-4f);
+            Assert.AreEqual(60f, EnergyBarMath.FillWidth(60f, 2f), 1e-4f);
+            Assert.AreEqual(0f, EnergyBarMath.FillWidth(60f, -1f), 1e-4f);
+        }
+
+        [Test]
+        public void BarMath_FillColor_TiredGreyLowAmberOtherwiseGreen()
+        {
+            Assert.AreEqual(new Color(0.6f, 0.6f, 0.6f), EnergyBarMath.FillColor(true, 0.9f));
+            Assert.AreEqual(new Color(0.95f, 0.75f, 0.3f), EnergyBarMath.FillColor(false, 0.2f));
+            Assert.AreEqual(new Color(0.45f, 0.85f, 0.4f), EnergyBarMath.FillColor(false, 0.25f));
+        }
     }
 }

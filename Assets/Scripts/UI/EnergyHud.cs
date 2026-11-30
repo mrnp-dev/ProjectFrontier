@@ -1,4 +1,5 @@
 using ProjectFrontier.Farm;
+using ProjectFrontier.TouchInput;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -27,6 +28,7 @@ public sealed class EnergyHud : MonoBehaviour
         var scaler = gameObject.AddComponent<CanvasScaler>();
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(480f, 270f);
+        gameObject.AddComponent<SafeAreaFitter>();   // #95: canvas follows Screen.safeArea; the bar is anchored top-left inside it
         Sprite solid = ProjectFrontier.PixelArtFactory.GetSolidUiSprite();
         Image back = MakeImage("EnergyBack", transform, solid, new Color(0f, 0f, 0f, 0.55f), new Vector2(BarWidth + 2f, 8f));
         _fill = MakeImage("EnergyFill", back.transform, solid, new Color(0.45f, 0.85f, 0.4f), new Vector2(BarWidth, 6f));
@@ -47,9 +49,9 @@ public sealed class EnergyHud : MonoBehaviour
     private void Redraw()
     {
         if (_fill == null) return;
-        float t = _energy.Current / (float)EnergyRules.MaxEnergy;
-        _fill.rectTransform.sizeDelta = new Vector2(BarWidth * t, 6f);
-        _fill.color = _energy.IsTired ? new Color(0.6f, 0.6f, 0.6f) : t < 0.25f ? new Color(0.95f, 0.75f, 0.3f) : new Color(0.45f, 0.85f, 0.4f);
+        float t = EnergyBarMath.FillFraction(_energy.Current, EnergyRules.MaxEnergy);
+        _fill.rectTransform.sizeDelta = new Vector2(EnergyBarMath.FillWidth(BarWidth, t), 6f);
+        _fill.color = EnergyBarMath.FillColor(_energy.IsTired, t);
     }
 
     private static Image MakeImage(string name, Transform parent, Sprite sprite, Color color, Vector2 size)
