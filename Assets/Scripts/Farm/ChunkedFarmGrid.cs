@@ -97,12 +97,14 @@ namespace ProjectFrontier.Farm
     [Serializable]
     public sealed class FarmSaveData
     {
-        public const int CurrentVersion = 2;
+        public const int CurrentVersion = 3;
 
         public int version = CurrentVersion;
         public long savedAtUnixMs;
         /// <summary>savedAt of the cloud copy this device last adopted or pushed (0 = never synced; v1 saves load as 0). #33</summary>
         public long cloudBaselineAt;
+        /// <summary>savedAt of the last cloud push this device started (0 = none recorded; older saves load as 0). #55</summary>
+        public long cloudLastAttemptAt;
         public int lastDay;
         public InventorySaveData inventory = new InventorySaveData();
         public List<PlotSaveEntry> plots = new List<PlotSaveEntry>();

@@ -51,6 +51,7 @@ namespace ProjectFrontier
         private bool _dirty;
         private long _localSavedAt;
         private long _cloudBaselineAt;
+        private long _cloudLastAttemptAt;
         private CloudSyncGate<GuildSaveData> _cloud;
         private int _flavorFetches;
         private readonly HashSet<string> _flavorFailed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -79,8 +80,9 @@ namespace ProjectFrontier
                 State.LoadFrom(local, CurrentDay);
                 _localSavedAt = local.savedAtUnixMs;
                 _cloudBaselineAt = Math.Max(0L, local.cloudBaselineAt);   // v1 saves: 0 = never synced (#33)
+                _cloudLastAttemptAt = Math.Max(0L, local.cloudLastAttemptAt);   // pre-#55 saves: 0 = no attempt recorded
             }
-            _cloud = CreateCloudGate(_localSavedAt, _cloudBaselineAt);
+            _cloud = CreateCloudGate(_localSavedAt, _cloudBaselineAt, _cloudLastAttemptAt);
             State.Changed += HandleStateChanged;
             State.RankChanged += HandleRankChanged;
         }
@@ -422,18 +424,19 @@ namespace ProjectFrontier
         public void SaveNow(bool forceCloud)
         {
             if (State == null || string.IsNullOrEmpty(_localPath)) return;
-            GuildSaveData snapshot = State.ToSaveData(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), _cloudBaselineAt);
-            WriteLocal(snapshot);
-            _localSavedAt = snapshot.savedAtUnixMs;
+            GuildSaveData snapshot = State.ToSaveData(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), _cloudBaselineAt, _cloudLastAttemptAt);
+            bool written = WriteLocal(snapshot);
+            _localSavedAt = LocalSaveStamp.Next(_localSavedAt, written, snapshot.savedAtUnixMs);
+            if (!written) return;   // #60: keep the old stamp and push nothing under a failed one
             _dirty = false;
             _cloud?.RequestWrite(forceCloud);
         }
 
-        private CloudSyncGate<GuildSaveData> CreateCloudGate(long startupLocalSavedAt, long startupBaselineAt) =>
+        private CloudSyncGate<GuildSaveData> CreateCloudGate(long startupLocalSavedAt, long startupBaselineAt, long startupLastAttemptAt) =>
             new CloudSyncGate<GuildSaveData>("Guild",
                 () => PlayerSave.TryLoadAsync<GuildSaveData>(CloudKey),
                 data => PlayerSave.SaveAsync(CloudKey, data),
-                () => State.ToSaveData(_localSavedAt, _cloudBaselineAt),
+                () => State.ToSaveData(_localSavedAt, _cloudBaselineAt, _cloudLastAttemptAt),
                 data => data.savedAtUnixMs,
                 AdoptCloud,
                 LiveOpsAllowsWrites,
@@ -443,7 +446,9 @@ namespace ProjectFrontier
                 () => this != null && State != null,
                 msg => Debug.LogWarning(msg),
                 startupBaselineAt,
-                HandleCloudBaselineChanged);
+                HandleCloudBaselineChanged,
+                startupLastAttemptAt,
+                HandleCloudAttemptStarted);
 
         /// <summary>
         /// Persists the new cloud baseline in the local save right away (#33). Unsaved changes are saved with a new
@@ -454,9 +459,21 @@ namespace ProjectFrontier
             _cloudBaselineAt = baselineAt;
             if (State == null || string.IsNullOrEmpty(_localPath)) return;
             long stamp = _dirty ? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() : _localSavedAt;
-            WriteLocal(State.ToSaveData(stamp, _cloudBaselineAt));
-            _localSavedAt = stamp;
+            bool written = WriteLocal(State.ToSaveData(stamp, _cloudBaselineAt, _cloudLastAttemptAt));
+            _localSavedAt = LocalSaveStamp.Next(_localSavedAt, written, stamp);
+            if (!written) return;   // #60: keep the old stamp and push nothing under a failed one
             _dirty = false;
+        }
+
+        /// <summary>
+        /// A cloud push is about to start (#55): persist its stamp in the local save first, so if the reply is lost and
+        /// the app is killed, the next launch recognises the cloud copy as ours. Writes the same state that is pushed.
+        /// </summary>
+        private void HandleCloudAttemptStarted(long attemptAt)
+        {
+            _cloudLastAttemptAt = attemptAt;
+            if (State == null || string.IsNullOrEmpty(_localPath)) return;
+            WriteLocal(State.ToSaveData(_localSavedAt, _cloudBaselineAt, _cloudLastAttemptAt));
         }
 
         /// <summary>
@@ -468,9 +485,12 @@ namespace ProjectFrontier
         {
             State.LoadFrom(cloud, CurrentDay);
             cloud.cloudBaselineAt = cloud.savedAtUnixMs;
+            cloud.cloudLastAttemptAt = 0;   // the adopted copy supersedes any unacknowledged push (#55)
             _cloudBaselineAt = cloud.savedAtUnixMs;
-            WriteLocal(cloud);
-            _localSavedAt = cloud.savedAtUnixMs;
+            _cloudLastAttemptAt = 0;
+            bool written = WriteLocal(cloud);
+            _localSavedAt = LocalSaveStamp.Next(_localSavedAt, written, cloud.savedAtUnixMs);
+            if (!written) return;   // #60: keep the old stamp and push nothing under a failed one
             _dirty = false;
             StatusFeedback?.Invoke("Guild progress restored from cloud");
             _flavorFailed.Clear();
@@ -493,7 +513,8 @@ namespace ProjectFrontier
             }
         }
 
-        private void WriteLocal(GuildSaveData snapshot)
+        /// <summary>Returns false if the write failed; callers must then keep their old stamp (#60).</summary>
+        private bool WriteLocal(GuildSaveData snapshot)
         {
             try
             {
@@ -504,10 +525,12 @@ namespace ProjectFrontier
                 File.WriteAllText(tmp, JsonUtility.ToJson(snapshot));
                 if (File.Exists(_localPath)) File.Delete(_localPath);
                 File.Move(tmp, _localPath);
+                return true;
             }
             catch (Exception e)
             {
                 Debug.LogWarning($"[Guild] Local save failed: {e.Message}");
+                return false;
             }
         }
 

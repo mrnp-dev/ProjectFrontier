@@ -278,6 +278,7 @@ namespace ProjectFrontier.Farm.Tests
             var v1 = JsonUtility.FromJson<FarmSaveData>(v1Json);
             Assert.AreEqual(1, v1.version);
             Assert.AreEqual(0L, v1.cloudBaselineAt, "v1 saves load as never synced");
+            Assert.AreEqual(0L, v1.cloudLastAttemptAt, "pre-#55 saves load with no attempt recorded");
 
             var grid = new ChunkedFarmGrid();
             grid.LoadFromSaveData(v1.plots);
@@ -303,6 +304,7 @@ namespace ProjectFrontier.Farm.Tests
             {
                 savedAtUnixMs = BaseTimeMs + 105_000L,
                 cloudBaselineAt = BaseTimeMs,
+                cloudLastAttemptAt = BaseTimeMs + 105_000L,
                 lastDay = 1,
                 inventory = inv.ToSaveData()
             };
@@ -312,6 +314,7 @@ namespace ProjectFrontier.Farm.Tests
             Assert.AreEqual(FarmSaveData.CurrentVersion, back.version);
             Assert.AreEqual(BaseTimeMs + 105_000L, back.savedAtUnixMs);
             Assert.AreEqual(BaseTimeMs, back.cloudBaselineAt);
+            Assert.AreEqual(BaseTimeMs + 105_000L, back.cloudLastAttemptAt, "the push attempt stamp round-trips (#55)");
 
             var inv2 = new InventoryState(seedStarterKit: false);
             inv2.LoadFrom(back.inventory);

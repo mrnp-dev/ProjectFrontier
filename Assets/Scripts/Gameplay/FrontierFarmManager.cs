@@ -75,6 +75,7 @@ namespace ProjectFrontier
         private bool _dirty;
         private long _localSavedAt;
         private long _cloudBaselineAt;
+        private long _cloudLastAttemptAt;
         private CloudSyncGate<FarmSaveData> _cloud;
         private long _debugClockOffsetMs;
         private float _buffPruneTimer;
@@ -108,8 +109,9 @@ namespace ProjectFrontier
                 Grid.LoadFromSaveData(local.plots);
                 _localSavedAt = local.savedAtUnixMs;
                 _cloudBaselineAt = Math.Max(0L, local.cloudBaselineAt);   // v1 saves: 0 = never synced (#33)
+                _cloudLastAttemptAt = Math.Max(0L, local.cloudLastAttemptAt);   // pre-#55 saves: 0 = no attempt recorded
             }
-            _cloud = CreateCloudGate(_localSavedAt, _cloudBaselineAt);
+            _cloud = CreateCloudGate(_localSavedAt, _cloudBaselineAt, _cloudLastAttemptAt);
 
             Grid.PlotChanged += HandlePlotChanged;
             Inventory.Changed += HandleInventoryChanged;
@@ -785,8 +787,9 @@ namespace ProjectFrontier
         {
             if (Grid == null || Inventory == null) return;
             FarmSaveData snapshot = BuildSnapshot(NowUnixMs);
-            WriteLocal(snapshot);
-            _localSavedAt = snapshot.savedAtUnixMs;
+            bool written = WriteLocal(snapshot);
+            _localSavedAt = LocalSaveStamp.Next(_localSavedAt, written, snapshot.savedAtUnixMs);
+            if (!written) return;   // #60: keep the old stamp and push nothing under a failed one
             _dirty = false;
             _cloud?.RequestWrite(forceCloud);
         }
@@ -798,6 +801,7 @@ namespace ProjectFrontier
                 version = FarmSaveData.CurrentVersion,
                 savedAtUnixMs = savedAt,
                 cloudBaselineAt = _cloudBaselineAt,
+                cloudLastAttemptAt = _cloudLastAttemptAt,
                 lastDay = CurrentDay,
                 inventory = Inventory.ToSaveData(),
                 pet = Pet.ToSaveData()
@@ -810,7 +814,7 @@ namespace ProjectFrontier
         public CloudSyncGate<FarmSaveData> CloudGate => _cloud;
         public bool IsCloudReconciled => _cloud != null && _cloud.IsReconciled;
 
-        private CloudSyncGate<FarmSaveData> CreateCloudGate(long startupLocalSavedAt, long startupBaselineAt) =>
+        private CloudSyncGate<FarmSaveData> CreateCloudGate(long startupLocalSavedAt, long startupBaselineAt, long startupLastAttemptAt) =>
             new CloudSyncGate<FarmSaveData>("Farm",
                 () => PlayerSave.TryLoadAsync<FarmSaveData>(CloudKey),
                 data => PlayerSave.SaveAsync(CloudKey, data),
@@ -824,7 +828,9 @@ namespace ProjectFrontier
                 () => this != null,
                 msg => Debug.LogWarning(msg),
                 startupBaselineAt,
-                HandleCloudBaselineChanged);
+                HandleCloudBaselineChanged,
+                startupLastAttemptAt,
+                HandleCloudAttemptStarted);
 
         /// <summary>
         /// The cloud now holds (or this device adopted) the snapshot stamped <paramref name="baselineAt"/>: persist it
@@ -837,9 +843,21 @@ namespace ProjectFrontier
             _cloudBaselineAt = baselineAt;
             if (Grid == null || Inventory == null) return;
             long stamp = _dirty ? NowUnixMs : _localSavedAt;
-            WriteLocal(BuildSnapshot(stamp));
-            _localSavedAt = stamp;
+            bool written = WriteLocal(BuildSnapshot(stamp));
+            _localSavedAt = LocalSaveStamp.Next(_localSavedAt, written, stamp);
+            if (!written) return;   // #60: keep the old stamp and push nothing under a failed one
             _dirty = false;
+        }
+
+        /// <summary>
+        /// A cloud push is about to start (#55): persist its stamp in the local save first, so if the reply is lost and
+        /// the app is killed, the next launch recognises the cloud copy as ours. Writes the same state that is pushed.
+        /// </summary>
+        private void HandleCloudAttemptStarted(long attemptAt)
+        {
+            _cloudLastAttemptAt = attemptAt;
+            if (Grid == null || Inventory == null) return;
+            WriteLocal(BuildSnapshot(_localSavedAt));
         }
 
         /// <summary>The cloud copy changed since this device last synced: load it (#33 baseline rule).</summary>
@@ -852,9 +870,12 @@ namespace ProjectFrontier
             Grid.CatchUpAll(CurrentDay, NowUnixMs);
             RefreshAllPlotVisuals();
             cloud.cloudBaselineAt = cloud.savedAtUnixMs;   // adopted: the cloud copy is now our baseline (#33)
+            cloud.cloudLastAttemptAt = 0;                  // ...and supersedes any unacknowledged push (#55)
             _cloudBaselineAt = cloud.savedAtUnixMs;
-            WriteLocal(cloud);
-            _localSavedAt = cloud.savedAtUnixMs;
+            _cloudLastAttemptAt = 0;
+            bool written = WriteLocal(cloud);
+            _localSavedAt = LocalSaveStamp.Next(_localSavedAt, written, cloud.savedAtUnixMs);
+            if (!written) return;   // #60: keep the old stamp and push nothing under a failed one
             _dirty = false;
             Debug.Log("[Farm] Progress restored from cloud.");
         }
@@ -876,7 +897,8 @@ namespace ProjectFrontier
             return null;
         }
 
-        private void WriteLocal(FarmSaveData data)
+        /// <summary>Returns false if the write failed; callers must then keep their old stamp (#60).</summary>
+        private bool WriteLocal(FarmSaveData data)
         {
             try
             {
@@ -884,10 +906,12 @@ namespace ProjectFrontier
                 File.WriteAllText(tmp, JsonUtility.ToJson(data));
                 if (File.Exists(_localPath)) File.Delete(_localPath);
                 File.Move(tmp, _localPath);
+                return true;
             }
             catch (Exception e)
             {
                 Debug.LogWarning($"[Farm] Local save failed: {e.Message}");
+                return false;
             }
         }
     }
