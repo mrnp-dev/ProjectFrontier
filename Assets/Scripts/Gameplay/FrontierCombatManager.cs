@@ -386,7 +386,8 @@ namespace ProjectFrontier
             bool pressed = _hud != null && _hud.Attack.ConsumePress();
             bool held = _hud != null && _hud.Attack.Held && AttackContext.RepeatsWhileHeld(mode);
             if (pressed && mode == AttackMode.PickUp) { CollectPickupAt(pickupIndex, ppos); pressed = false; }
-            bool attack = (pressed && mode == AttackMode.Attack) || held;
+            // USE (selected toolbar tool, #96) has no tool effects yet, so it swings like Attack: a selected tool never leaves the button dead.
+            bool attack = (pressed && (mode == AttackMode.Attack || mode == AttackMode.UseTool)) || held;
             bool dodge = _hud != null && _hud.Dodge.ConsumePress();
             if (_hud != null)
             {
@@ -428,8 +429,12 @@ namespace ProjectFrontier
             return AttackContext.Resolve(enemyDist, best, HeldToolUsable());
         }
 
-        /// <summary>No tool is held in the ruins yet; tools arrive as items with the item model (#98 doc). Kept as the single hook.</summary>
-        private static bool HeldToolUsable() => false;
+        /// <summary>True when a toolbar tool is selected (#96). Single hook for the item model (#98 doc) later.</summary>
+        private static bool HeldToolUsable()
+        {
+            var farm = FrontierFarmManager.Instance;
+            return farm != null && farm.Inventory != null && farm.Inventory.Toolbar.HasSelection;
+        }
 
         private void CollectPickupAt(int i, Vector2 ppos)
         {
