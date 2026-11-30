@@ -440,11 +440,41 @@ namespace ProjectFrontier.Dungeon.Tests
         {
             var l = Box();
             Vector2 p = new Vector2(2.5f, 2.5f);
-            DungeonGridCollision.Move(l, p, new Vector2(0.05f, 0.05f), He);   // warm up
-            Assert.That(() =>
+            // Delegate built outside the measured region; it does exactly the measured work (mixed deltas, wall hits).
+            System.Action run = () =>
             {
                 for (int i = 0; i < 500; i++) p = DungeonGridCollision.Move(l, p, new Vector2((i % 7) * 0.02f - 0.06f, (i % 5) * 0.02f - 0.04f), He);
-            }, Is.Not.AllocatingGCMemory());
+            };
+            run(); run();   // warm up every path, including wall hits
+            Assert.That(() => run(), Is.Not.AllocatingGCMemory());
+        }
+
+        [Test]
+        public void Overlaps_DoesNotAllocate()
+        {
+            var l = Box();
+            bool any = false;
+            System.Action run = () =>
+            {
+                for (int i = 0; i < 500; i++) any |= DungeonGridCollision.Overlaps(l, 1f + (i % 9) * 0.9f, 1f + (i % 5) * 0.9f, He);
+            };
+            run(); run();
+            Assert.That(() => run(), Is.Not.AllocatingGCMemory());
+            Assert.IsTrue(any);
+        }
+
+        [Test]
+        public void Move_MultiStep_DoesNotAllocate()
+        {
+            var l = Box();
+            Vector2 p = new Vector2(2.5f, 2.5f);
+            System.Action run = () =>
+            {
+                // |delta| > 0.45 takes the multi-step path and slams into the border walls both ways.
+                for (int i = 0; i < 200; i++) p = DungeonGridCollision.Move(l, p, (i & 1) == 0 ? new Vector2(1.3f, 0.9f) : new Vector2(-1.3f, -0.9f), He);
+            };
+            run(); run();
+            Assert.That(() => run(), Is.Not.AllocatingGCMemory());
         }
 
         [Test]
