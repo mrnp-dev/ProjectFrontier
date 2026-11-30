@@ -1,5 +1,7 @@
 # Product Requirements Document (PRD) - ProjectFrontier
 
+> **Note (v0.01 beta):** planned features and their status are in [docs/FEATURES.md](FEATURES.md). Owner decisions for items: weapons and armor break for good at 0 durability; tools stop at 0 until repaired; repair cost scales with tier and wear; skills cost durability; materials are cloth, leather and metal only; no enchanting in v0.01; common gear is always buyable (some via recipes); rare items drop only in dungeons and adventure maps. Details in [docs/ITEM_MODEL.md](ITEM_MODEL.md).
+
 - **Product:** ProjectFrontier *(working title; final commercial title TBD)*
 - **Document Status:** Living Baseline (reflects Milestone 1 commit `c0f4cfb` and Milestone 2+ plan)
 - **Engine / Platform:** Unity 6 (`6000.3.29f1`, URP 2D) - Android mobile (touch-first primary)

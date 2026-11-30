@@ -2,6 +2,15 @@
 
 Status: design only, for review before iteration 2. No code changes. All numbers below are **starting values in data tables**, not constants in logic.
 
+## 0. Owner decisions (#90 comment, 2026-11-30)
+- Weapons **and armor** break for good at 0 durability. Tools at 0 stop working until repaired.
+- Repair cost scales with tier and how worn the item is.
+- Skills cost durability.
+- Materials for v0.01: cloth, leather, metal only.
+- No enchanting of skills or weapons in v0.01.
+- Common gear and weapons can always be bought (some need recipes). Rare items drop only in dungeons and other adventure maps.
+- Five tiers (Common to Legendary) with skills 1/1/2/2/3, as in section 2.2.
+
 ## 1. Today (what this extends)
 - `ItemCatalog` / `ItemDef`: consumables and materials (`ItemCategory` Seed, Herb, Potion, Material), stacked by id in `InventoryState`.
 - Gear is only two integers, `weaponTier` and `armorTier` (`InventorySaveData`, v2), looked up in `ForgeCatalog` (`GearTierDef`: name, `Power`, `BonusHp`, `GoldCost`, materials). Tiers 0-3 are bought at Bram's forge and replace the old piece. There is no durability, no skills, no tools as items.
@@ -15,7 +24,7 @@ Status: design only, for review before iteration 2. No code changes. All numbers
 |---|---|---|---|---|
 | Tool | hoe, watering can, sickle (later pickaxe) | tool belt | yes | no, repaired by Bram |
 | Weapon | blade, later spear/bow/staff | weapon | yes | **yes** (owner confirmed) |
-| Armor | jerkin, mail, robe | armor | yes | see Q3 |
+| Armor | jerkin, mail, robe | armor | yes | **yes** (owner decision) |
 
 ### 2.2 Tiers and skills
 | Tier | Name | Skills granted | Notes |
@@ -52,7 +61,7 @@ Starting numbers only (`ArmorMaterialTable`). "Boosting durability, attack, magi
 - Each instance has `durability` 0..`durabilityMax`. Lost per use event, not per frame: weapon -1 per hit that lands, skill use costs `skillDurabilityCost` (default 2), armor -1 per hit taken, tool -1 per successful action.
 - **Weapons:** at 0 the weapon **breaks permanently** and is removed. The player always keeps a fallback starter weapon (Common tier, effectively cheap to re-buy at Bram) so a fight can never soft-lock. Warning toast at 20% and at 5%.
 - **Tools:** at 0 they stop working (no punishment beyond that; farming slows to hand-work, see Q5) and are repaired at Bram for gold: `repairCost = ceil(missing * costPerPoint[tier])`.
-- **Armor:** at 0 its stats stop applying; repairable at Bram. It does not break (Q3).
+- **Armor:** at 0 it **breaks permanently** and is removed (owner decision, same as weapons). The same fallback applies: the Common starter armor can be re-bought at Bram, so the player is never left unarmored by a broken piece with no way back.
 - No durability loss while idle, walking or talking. Raid is off and unaffected.
 - Repair never exceeds max; Bram's repair UI shows the cost before confirming.
 
@@ -81,11 +90,11 @@ Both read one pure API, no knowledge of save or catalog internals:
 - No scene regeneration needed for data changes. Placeholder art and names are fine.
 
 ## 7. Open questions for the owner
-1. **Tier names and count:** five tiers (Common to Legendary) with skills 1/1/2/2/3 as above. Is that the intended mapping, or is it 3 distinct steps (1, 2, 3 skills)?
+1. **Tier names and count:** DECIDED (owner): five tiers, skills 1/1/2/2/3 as in section 2.2.
 2. **Fallback weapon:** when a weapon breaks permanently, may the player always re-buy the Common one at Bram (cheap), or should a broken weapon really leave them weaponless until they craft one?
-3. **Armor at 0 durability:** stops working and is repairable (proposed), or breaks permanently like weapons?
-4. **Armor materials:** are the proposed cloth/leather/metal tilts what you meant by "boosting durability, attack, magic/skill output"? Any other materials (e.g. ruin-iron)?
+3. **Armor at 0 durability:** DECIDED (owner): breaks permanently, like weapons (section 3).
+4. **Armor materials:** DECIDED for v0.01: only cloth, leather, metal (no ruin-iron or others). Open: are the proposed durability/attack/magic tilts what was meant by "boosting durability, attack, magic/skill output"?
 5. **Tools at 0:** stop working until repaired (proposed), or just get slower?
 6. **Repair price:** per missing point at Bram, scaled by tier (proposed), or flat per item? Can the player repair without going to Bram (kit item)?
-7. **Skills:** which skills per weapon type for v0.01, and do skills cost durability (proposed 2 per use) or a separate resource?
-8. **Drops and enchants:** do tiers come from drops, the forge, or both, and is a fourth skill (enchant) wanted in v0.01 or deferred?
+7. **Skills:** DECIDED: skills cost durability. Open: which skills per weapon type for v0.01, and the cost per use (proposed 2).
+8. **Drops and enchants:** DECIDED: rare items drop only in dungeons and other adventure maps; no enchanting of skills or weapons in v0.01. Open: whether tiers come from drops, the forge, or both.

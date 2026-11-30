@@ -1,5 +1,7 @@
 # Game Design Document (GDD) - ProjectFrontier
 
+> **Note (v0.01 beta):** the feature list and status are in [docs/FEATURES.md](FEATURES.md). Owner decisions for items: weapons and armor break for good at 0 durability; tools stop at 0 until repaired; repair cost scales with tier and wear; skills cost durability; materials are cloth, leather and metal only; no enchanting in v0.01; common gear is always buyable (some via recipes); rare items drop only in dungeons and adventure maps. Details in [docs/ITEM_MODEL.md](ITEM_MODEL.md).
+
 - **Working Title:** ProjectFrontier
 - **Setting:** Cozy High-Fantasy Frontier (Oakhaven Village)
 - **Genre:** 2D Pixel-Art Life-Sim Action-RPG with Reactive LLM NPCs
