@@ -365,6 +365,30 @@ namespace ProjectFrontier.Dungeon.Tests
     {
         private static readonly Vector2 He = new Vector2(0.28f, 0.16f);
 
+        /// <summary>
+        /// Zero-allocation guard that tolerates stray editor allocations. Unity's constraint counts every managed
+        /// allocation on the main thread during the call, including editor/test-runner work that has nothing to do with
+        /// <paramref name="run"/> (#66: one-off failure, passed on rerun with no changes). The measured code allocates
+        /// deterministically if it allocates at all, so it fails all attempts; only a stray one-off passes on a retry.
+        /// </summary>
+        private static void AssertNoAlloc(System.Action run)
+        {
+            const int Attempts = 5;
+            run(); run();   // warm up every path, including wall hits
+            for (int attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    Assert.That(() => run(), Is.Not.AllocatingGCMemory());
+                    return;
+                }
+                catch (AssertionException) when (attempt < Attempts)
+                {
+                    // Stray allocation: measure again.
+                }
+            }
+        }
+
         /// <summary>10x6 box: walls on the border and one pillar at (5, 2).</summary>
         private static DungeonFloorLayout Box()
         {
@@ -445,8 +469,16 @@ namespace ProjectFrontier.Dungeon.Tests
             {
                 for (int i = 0; i < 500; i++) p = DungeonGridCollision.Move(l, p, new Vector2((i % 7) * 0.02f - 0.06f, (i % 5) * 0.02f - 0.04f), He);
             };
-            run(); run();   // warm up every path, including wall hits
-            Assert.That(() => run(), Is.Not.AllocatingGCMemory());
+            AssertNoAlloc(run);
+        }
+
+        [Test]
+        public void AssertNoAlloc_StillFailsOnARealAllocation()
+        {
+            object sink = null;
+            System.Action allocating = () => { for (int i = 0; i < 50; i++) sink = new int[16]; };
+            Assert.Throws<AssertionException>(() => AssertNoAlloc(allocating));
+            Assert.IsNotNull(sink);
         }
 
         [Test]
@@ -458,8 +490,7 @@ namespace ProjectFrontier.Dungeon.Tests
             {
                 for (int i = 0; i < 500; i++) any |= DungeonGridCollision.Overlaps(l, 1f + (i % 9) * 0.9f, 1f + (i % 5) * 0.9f, He);
             };
-            run(); run();
-            Assert.That(() => run(), Is.Not.AllocatingGCMemory());
+            AssertNoAlloc(run);
             Assert.IsTrue(any);
         }
 
@@ -473,8 +504,7 @@ namespace ProjectFrontier.Dungeon.Tests
                 // |delta| > 0.45 takes the multi-step path and slams into the border walls both ways.
                 for (int i = 0; i < 200; i++) p = DungeonGridCollision.Move(l, p, (i & 1) == 0 ? new Vector2(1.3f, 0.9f) : new Vector2(-1.3f, -0.9f), He);
             };
-            run(); run();
-            Assert.That(() => run(), Is.Not.AllocatingGCMemory());
+            AssertNoAlloc(run);
         }
 
         [Test]
