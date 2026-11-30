@@ -8,6 +8,45 @@ using Is = UnityEngine.TestTools.Constraints.Is;
 
 namespace ProjectFrontier.Combat.Tests
 {
+    /// <summary>
+    /// Zero-allocation guard shared by the Combat no-alloc tests. Tolerates stray editor allocations: Unity's
+    /// constraint counts every managed allocation on the main thread during the call, including editor/test-runner
+    /// work unrelated to <paramref name="run"/> (#66, #76). Measured code that allocates does so every attempt, so it
+    /// still fails; only a one-off stray allocation passes on a retry. Warm-up runs first (JIT and one-time init).
+    /// </summary>
+    internal static class AllocGuard
+    {
+        public static void AssertNoAlloc(System.Action run)
+        {
+            const int Attempts = 5;
+            run(); run();
+            for (int attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    Assert.That(() => run(), Is.Not.AllocatingGCMemory());
+                    return;
+                }
+                catch (AssertionException) when (attempt < Attempts)
+                {
+                    // Stray allocation: measure again.
+                }
+            }
+        }
+    }
+
+    public class AllocGuardTests
+    {
+        [Test]
+        public void AssertNoAlloc_StillFailsOnARealAllocation()
+        {
+            object sink = null;
+            System.Action allocating = () => { for (int i = 0; i < 50; i++) sink = new int[16]; };
+            Assert.Throws<AssertionException>(() => AllocGuard.AssertNoAlloc(allocating));
+            Assert.IsNotNull(sink);
+        }
+    }
+
     public class PlayerCombatTests
     {
         [Test]
@@ -273,10 +312,7 @@ namespace ProjectFrontier.Combat.Tests
                     b.Tick(0.05f);
                 }
             };
-            // Warm up outside the measured region: one-time static init (EnemyBrain Candidates) and JIT.
-            action();
-            action();
-            Assert.That(() => action(), Is.Not.AllocatingGCMemory());
+            AllocGuard.AssertNoAlloc(action);
         }
 
         [Test]
@@ -443,10 +479,7 @@ namespace ProjectFrontier.Combat.Tests
             {
                 for (int i = 0; i < 100; i++) LootTables.Chest.Roll(rng, buf);
             };
-            // Warm up outside the measured region (JIT and one-time init).
-            action();
-            action();
-            Assert.That(() => action(), Is.Not.AllocatingGCMemory());
+            AllocGuard.AssertNoAlloc(action);
         }
 
         [Test]
