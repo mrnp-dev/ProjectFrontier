@@ -126,6 +126,7 @@ namespace ProjectFrontier.Raid.Tests
             var sim = new RaidSimulation(st, f, sx, sy);
             RunToEnd(sim);
             Assert.AreEqual(RaidOutcome.Overrun, sim.Result);
+            Assert.AreEqual(0, st.townIntegrity);   // an undefended town is fully overrun, never 'held'
             RaidAftermath a = RaidOutcomeRules.Aftermath(sim.Result, 500, st.townIntegrity);
             Assert.That(-a.GoldDelta, Is.InRange(0, RaidOutcomeRules.MaxLossGold));
             Assert.AreEqual(0, RaidOutcomeRules.Aftermath(RaidOutcome.Overrun, 0, 0).GoldDelta);

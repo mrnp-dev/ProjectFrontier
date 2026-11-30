@@ -16,7 +16,7 @@ namespace ProjectFrontier.Raid
         public const int RaiderHp = 12;
         public const int BruteHp = 30;
         public const int FighterDamage = 6;
-        public const int GateDamage = 4;          // town integrity lost per raider that reaches the centre
+        public const int GateDamage = 5;          // town integrity lost per raider that reaches the centre
         public const float MaxRaidSeconds = 240f;
 
         public static int WaveSize(int wave) => Math.Min(MaxRaiders, 4 + 3 * Math.Max(0, wave));

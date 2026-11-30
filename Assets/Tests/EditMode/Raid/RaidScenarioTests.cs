@@ -197,10 +197,10 @@ namespace ProjectFrontier.Raid.Tests
         [Test]
         public void Decide_PersonalitiesAndBoosts_ChangeTheOutcome()
         {
-            // Tobin alone, no encouragement: ally falls and a heavy hit push him into panic. Encouraged, he holds.
+            // Tobin alone, no encouragement: ally falls and a heavy hit push him into panic. Encouraged twice, he holds.
             var t = AdventurerRoster.TobinCoward;
             int unaided = RaidMoraleRules.Apply(t, RaidMoraleRules.Apply(t, t.StartingMorale, RaidMoraleEvent.AllyDown), RaidMoraleEvent.HeavyHit);
-            int aided = RaidMoraleRules.Apply(t, RaidMoraleRules.Apply(t, RaidMoraleRules.Apply(t, t.StartingMorale, RaidMoraleEvent.Encouraged), RaidMoraleEvent.AllyDown), RaidMoraleEvent.HeavyHit);
+            int aided = RaidMoraleRules.Apply(t, RaidMoraleRules.Apply(t, RaidMoraleRules.Apply(t, RaidMoraleRules.Apply(t, t.StartingMorale, RaidMoraleEvent.Encouraged), RaidMoraleEvent.Encouraged), RaidMoraleEvent.AllyDown), RaidMoraleEvent.HeavyHit);
             int fledUnaided = RaidMoraleRules.Stance(t, unaided) == RaidStance.Panicking ? 1 : 0;
             int fledAided = RaidMoraleRules.Stance(t, aided) == RaidStance.Panicking ? 1 : 0;
             Assert.AreEqual(RaidOutcome.HeldWithDamage, RaidOutcomeRules.Decide(3, 3, 1, fledUnaided, 90));
