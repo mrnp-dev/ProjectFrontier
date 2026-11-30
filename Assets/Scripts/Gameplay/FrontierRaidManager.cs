@@ -35,6 +35,12 @@ namespace ProjectFrontier
         private RaidFlowField _field;
         private int _spawnX, _spawnY;
         private SpriteRenderer[] _raiders;
+        private SpriteRenderer[] _defenders;
+        private int _goalX, _goalY, _lastFightRound = -1;
+        private float _pulse;
+        private GameObject _bannerRoot;
+        private Text _bannerText;
+        private float _bannerSeconds;
         private Transform _root;
         private GameObject _hud;
         private Image _moraleFill;
@@ -126,6 +132,7 @@ namespace ProjectFrontier
             EnsureView();
             _hud.SetActive(true);
             Announce("Raiders at the gate! Rally and encourage the defenders.");
+            ShowBanner("RAIDERS FROM THE EAST!", 4f);
             Persist();
         }
 
@@ -142,6 +149,7 @@ namespace ProjectFrontier
             int goal = _nav.FindNearestWalkableCell(gx, gy, 8);
             if (goal < 0) return false;
             _nav.FromIndex(goal, out gx, out gy);
+            _goalX = gx; _goalY = gy;
             int spawn = _nav.FindNearestWalkableCell(_nav.Width - 2, gy, 8);
             if (spawn < 0) return false;
             _nav.FromIndex(spawn, out _spawnX, out _spawnY);
@@ -163,8 +171,26 @@ namespace ProjectFrontier
             Simulation = null;
             if (_hud != null) _hud.SetActive(false);
             HideRaiders();
-            if (!silent) Announce(Summary(after));
+            HideDefenders();
+            if (!silent) { Announce(Summary(after)); ShowBanner(BannerFor(outcome), 7f); }
             Persist();
+        }
+
+        private static string BannerFor(RaidOutcome o)
+        {
+            switch (o)
+            {
+                case RaidOutcome.Victory: return "VICTORY! The raid is beaten";
+                case RaidOutcome.HeldWithDamage: return "THE TOWN HELD (a little battered)";
+                case RaidOutcome.Overrun: return "OVERRUN! Raiders got through";
+                default: return string.Empty;
+            }
+        }
+
+        private void ShowBanner(string text, float seconds)
+        {
+            if (_bannerText == null || string.IsNullOrEmpty(text)) return;
+            _bannerText.text = text; _bannerSeconds = seconds; _bannerRoot.SetActive(true);
         }
 
         private static string Summary(RaidAftermath a)
@@ -217,12 +243,18 @@ namespace ProjectFrontier
             var kb = Keyboard.current;
             if (kb != null && kb.f9Key.wasPressedThisFrame) DebugTriggerRaid();
 #endif
+            if (_bannerSeconds > 0f)
+            {
+                _bannerSeconds -= Time.unscaledDeltaTime;
+                if (_bannerSeconds <= 0f && _bannerRoot != null) _bannerRoot.SetActive(false);
+            }
             if (Simulation == null) return;
             if (FrontierGameLoop.Instance != null && (FrontierGameLoop.Instance.ConnectionHold || FrontierGameLoop.Instance.State == RunState.Paused)) return;
 
             Simulation.Tick(Time.deltaTime);
             if (State.wave != _lastWave) { _lastWave = State.wave; Persist(); }
             DrawRaiders();
+            DrawDefenders();
             RefreshHud();
             if (Simulation.Finished) Resolve(Simulation.Result);
         }
@@ -273,7 +305,7 @@ namespace ProjectFrontier
             if (_root != null) return;
             _root = new GameObject("RaidRaiders").transform;
             _root.SetParent(transform, false);
-            Sprite sprite = PixelArtFactory.GetCircleUiSprite("raid_raider", 10, new Color(0.62f, 0.2f, 0.22f), new Color(0.2f, 0.06f, 0.08f));
+            Sprite sprite = PixelArtFactory.GetCircleUiSprite("raid_raider", 14, new Color(0.62f, 0.2f, 0.22f), new Color(0.2f, 0.06f, 0.08f));
             _raiders = new SpriteRenderer[RaidSimulation.MaxRaiders];
             for (int i = 0; i < _raiders.Length; i++)
             {
@@ -285,7 +317,46 @@ namespace ProjectFrontier
                 go.SetActive(false);
                 _raiders[i] = sr;
             }
+            Sprite dsprite = PixelArtFactory.GetCircleUiSprite("raid_defender", 14, new Color(0.3f, 0.5f, 0.9f), new Color(0.08f, 0.12f, 0.3f));
+            _defenders = new SpriteRenderer[8];
+            for (int i = 0; i < _defenders.Length; i++)
+            {
+                var go = new GameObject("Defender" + i);
+                go.transform.SetParent(_root, false);
+                var sr = go.AddComponent<SpriteRenderer>();
+                sr.sprite = dsprite; sr.sortingOrder = 9;
+                go.SetActive(false);
+                _defenders[i] = sr;
+            }
             BuildHud();
+        }
+
+        private void DrawDefenders()
+        {
+            if (_defenders == null) return;
+            int n = Mathf.Min(_defenders.Length, Simulation.FighterCount);
+            if (Simulation.FightRound != _lastFightRound) { _lastFightRound = Simulation.FightRound; _pulse = 0.25f; }
+            if (_pulse > 0f) _pulse -= Time.deltaTime;
+            Vector2 c = _nav.CellToWorld(_goalX, _goalY);
+            for (int i = 0; i < _defenders.Length; i++)
+            {
+                bool on = i < n;
+                GameObject go = _defenders[i].gameObject;
+                if (go.activeSelf != on) go.SetActive(on);
+                if (!on) continue;
+                float ang = (i + 0.5f) / n * Mathf.PI - Mathf.PI * 0.5f;   // arc on the east side, facing the raiders
+                go.transform.position = new Vector3(c.x + Mathf.Cos(ang) * 1.4f, c.y + Mathf.Sin(ang) * 1.4f, 0f);
+                float s = _pulse > 0f ? 1.35f : 1f;
+                go.transform.localScale = new Vector3(s, s, 1f);
+                RaidStance st = Simulation.StanceOf(i);
+                _defenders[i].color = st == RaidStance.Panicking ? new Color(0.6f, 0.6f, 0.6f) : Color.white;
+            }
+        }
+
+        private void HideDefenders()
+        {
+            if (_defenders == null) return;
+            for (int i = 0; i < _defenders.Length; i++) _defenders[i].gameObject.SetActive(false);
         }
 
         private void DrawRaiders()
@@ -300,6 +371,7 @@ namespace ProjectFrontier
                 go.transform.position = new Vector3(p.x, p.y, 0f);
                 float s = Simulation.IsBrute(i) ? 1.8f : 1f;
                 go.transform.localScale = new Vector3(s, s, 1f);
+                _raiders[i].color = Simulation.IsEngaged(i) ? new Color(1f, 0.65f, 0.35f) : Color.white;   // orange while the defenders hit it
             }
         }
 
@@ -330,6 +402,17 @@ namespace ProjectFrontier
             _rallyBtn = MakeButton("Rally", _hud.transform, solid, "RALLY", new Vector2(-48f, 26f), () => Rally());
             _encourageBtn = MakeButton("Encourage", _hud.transform, solid, "CHEER", new Vector2(48f, 26f), () => Encourage());
             _hud.SetActive(false);
+
+            _bannerRoot = new GameObject("RaidBanner");
+            _bannerRoot.transform.SetParent(transform, false);
+            var bc = _bannerRoot.AddComponent<Canvas>();
+            bc.renderMode = RenderMode.ScreenSpaceOverlay; bc.sortingOrder = 41;
+            var bs = _bannerRoot.AddComponent<CanvasScaler>();
+            bs.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize; bs.referenceResolution = new Vector2(480f, 270f);
+            Image bb = MakeImage("BannerBack", _bannerRoot.transform, solid, new Color(0f, 0f, 0f, 0.6f), new Vector2(0.5f, 0.5f), new Vector2(0f, 30f), new Vector2(260f, 26f));
+            _bannerText = MakeText("BannerText", bb.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, 8f), new Vector2(256f, 18f));
+            _bannerText.fontSize = 14; _bannerText.fontStyle = FontStyle.Bold;
+            _bannerRoot.SetActive(false);
         }
 
         private static Image MakeImage(string name, Transform parent, Sprite sprite, Color color, Vector2 anchor, Vector2 pos, Vector2 size)
