@@ -1,3 +1,4 @@
+using ProjectFrontier.TouchInput;
 using System;
 using ProjectFrontier.World;
 using TMPro;
@@ -22,9 +23,14 @@ namespace ProjectFrontier
         public CombatPressButton Dodge { get; private set; }
         public CombatPressButton Potion { get; private set; }
         public Button LyraToggle { get; private set; }
+        /// <summary>Reserved anchors for up to four weapon skill buttons (#94), laid out by <see cref="CombatButtonLayout"/>.</summary>
+        public RectTransform[] SkillSlots { get; private set; }
 
         private RectTransform _numbersRoot;
         private GameObject _combatButtons, _hpRoot, _bossRoot, _lyraRoot;
+        private RectTransform _interactRect;
+        private Vector2 _interactAnchorMin, _interactAnchorMax, _interactPivot, _interactPos, _interactSize;
+        private bool _interactMoved;
         private Image _hpFill, _bossFill, _potionImage;
         private TextMeshProUGUI _hpText, _bossText, _potionText, _lyraText;
         private TMP_FontAsset _font;
@@ -58,6 +64,7 @@ namespace ProjectFrontier
             Transform hudRoot = shell.hudRoot.transform;
             Transform safe = hudRoot.Find("TouchSafeArea");
             if (safe == null) safe = hudRoot;
+            if (shell.hudInteractButton != null) _interactRect = shell.hudInteractButton.GetComponent<RectTransform>();
             if (shell.hudInteractLabel != null)
             {
                 _font = shell.hudInteractLabel.font;
@@ -77,9 +84,21 @@ namespace ProjectFrontier
             _combatButtons = new GameObject("CombatButtons", typeof(RectTransform));
             _combatButtons.transform.SetParent(rt, false);
             Stretch((RectTransform)_combatButtons.transform);
-            Attack = MakeButton(_combatButtons.transform, "AttackButton", panel, "ATTACK", 24f, FrontierPalette.Terracotta, new Vector2(-204f, 40f), new Vector2(150f, 132f), out _);
-            Dodge = MakeButton(_combatButtons.transform, "DodgeButton", panel, "DODGE", 18f, FrontierPalette.ElderIndigo, new Vector2(-48f, 156f), new Vector2(120f, 72f), out _);
-            Potion = MakeButton(_combatButtons.transform, "PotionButton", panel, "SALVE", 16f, FrontierPalette.HerbOlive, new Vector2(-222f, 190f), new Vector2(118f, 60f), out _potionText);
+            // Layout comes from the pure CombatButtonLayout table (#92); #93/#94 reuse these slots.
+            Attack = MakeButton(_combatButtons.transform, "AttackButton", panel, "ATTACK", 20f, FrontierPalette.Terracotta, CombatSlot.Attack, out _);
+            Dodge = MakeButton(_combatButtons.transform, "DodgeButton", panel, "DODGE", 15f, FrontierPalette.ElderIndigo, CombatSlot.Dodge, out _);
+            Potion = MakeButton(_combatButtons.transform, "PotionButton", panel, "SALVE", 14f, FrontierPalette.HerbOlive, CombatSlot.Potion, out _potionText);
+            // Empty anchors for the four weapon skill buttons (#94). Inactive until that feature fills them.
+            SkillSlots = new RectTransform[CombatButtonLayout.SkillSlotCount];
+            for (int i = 0; i < SkillSlots.Length; i++)
+            {
+                var slotGo = new GameObject("SkillSlot" + (i + 1), typeof(RectTransform));
+                slotGo.transform.SetParent(_combatButtons.transform, false);
+                var slotRt = (RectTransform)slotGo.transform;
+                ApplySlot(slotRt, CombatButtonLayout.SkillSlot(i));
+                slotGo.SetActive(false);
+                SkillSlots[i] = slotRt;
+            }
             _potionImage = Potion.GetComponent<Image>();
 
             // HP bar under the goal card (top-left).
@@ -94,7 +113,7 @@ namespace ProjectFrontier
             lyraImg.sprite = panel;
             lyraImg.type = Image.Type.Sliced;
             lyraImg.color = FrontierPalette.RivalViolet;
-            SetRect((RectTransform)lyraGo.transform, new Vector2(1f, 0f), new Vector2(-36f, 148f), new Vector2(210f, 52f));
+            ApplySlot((RectTransform)lyraGo.transform, CombatSlot.Companion);
             LyraToggle = lyraGo.GetComponent<Button>();
             LyraToggle.targetGraphic = lyraImg;
             _lyraText = MakeText(lyraGo.transform, "Label", "LYRA: COMING", 15f, FrontierPalette.CreamParchment, TextAlignmentOptions.Center);
@@ -121,6 +140,25 @@ namespace ProjectFrontier
             if (_combatButtons.activeSelf != visible) _combatButtons.SetActive(visible);
             if (_hpRoot.activeSelf != visible) _hpRoot.SetActive(visible);
             if (!visible) SetBoss(false, null, 0f);
+            MoveInteract(visible);
+        }
+
+        /// <summary>While combat shows, park the TALK button in its own slot so it cannot cover Attack/Dodge; restore on hide. Only acts on a state change.</summary>
+        private void MoveInteract(bool combat)
+        {
+            if (_interactRect == null || _interactMoved == combat) return;
+            _interactMoved = combat;
+            if (combat)
+            {
+                _interactAnchorMin = _interactRect.anchorMin; _interactAnchorMax = _interactRect.anchorMax; _interactPivot = _interactRect.pivot;
+                _interactPos = _interactRect.anchoredPosition; _interactSize = _interactRect.sizeDelta;
+                ApplySlot(_interactRect, CombatSlot.Interact);
+            }
+            else
+            {
+                _interactRect.anchorMin = _interactAnchorMin; _interactRect.anchorMax = _interactAnchorMax; _interactRect.pivot = _interactPivot;
+                _interactRect.anchoredPosition = _interactPos; _interactRect.sizeDelta = _interactSize;
+            }
         }
 
         public void SetHp(int hp, int max)
@@ -228,8 +266,15 @@ namespace ProjectFrontier
 
         // ------------------------------------------------------------------ building helpers
 
+        /// <summary>Places a rect from the layout table: bottom-right anchor and pivot, offset leftwards and upwards.</summary>
+        private static void ApplySlot(RectTransform r, CombatSlot slot)
+        {
+            CombatButtonLayout.SlotRect s = CombatButtonLayout.Get(slot);
+            SetRect(r, new Vector2(1f, 0f), new Vector2(-s.Right, s.Bottom), new Vector2(s.Width, s.Height));
+        }
+
         private CombatPressButton MakeButton(Transform parent, string name, Sprite sprite, string label, float size, Color color,
-            Vector2 pos, Vector2 dims, out TextMeshProUGUI text)
+            CombatSlot slot, out TextMeshProUGUI text)
         {
             var go = new GameObject(name, typeof(RectTransform), typeof(Image));
             go.transform.SetParent(parent, false);
@@ -237,7 +282,7 @@ namespace ProjectFrontier
             img.sprite = sprite;
             img.type = Image.Type.Sliced;
             img.color = color;
-            SetRect((RectTransform)go.transform, new Vector2(1f, 0f), pos, dims);
+            ApplySlot((RectTransform)go.transform, slot);
             text = MakeText(go.transform, "Label", label, size, FrontierPalette.CreamParchment, TextAlignmentOptions.Center);
             Stretch(text.rectTransform, 6f, 4f);
             return go.AddComponent<CombatPressButton>();
