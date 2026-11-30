@@ -425,8 +425,9 @@ namespace ProjectFrontier
         {
             if (State == null || string.IsNullOrEmpty(_localPath)) return;
             GuildSaveData snapshot = State.ToSaveData(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), _cloudBaselineAt, _cloudLastAttemptAt);
-            WriteLocal(snapshot);
-            _localSavedAt = snapshot.savedAtUnixMs;
+            bool written = WriteLocal(snapshot);
+            _localSavedAt = LocalSaveStamp.Next(_localSavedAt, written, snapshot.savedAtUnixMs);
+            if (!written) return;   // #60: keep the old stamp and push nothing under a failed one
             _dirty = false;
             _cloud?.RequestWrite(forceCloud);
         }
@@ -458,8 +459,9 @@ namespace ProjectFrontier
             _cloudBaselineAt = baselineAt;
             if (State == null || string.IsNullOrEmpty(_localPath)) return;
             long stamp = _dirty ? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() : _localSavedAt;
-            WriteLocal(State.ToSaveData(stamp, _cloudBaselineAt, _cloudLastAttemptAt));
-            _localSavedAt = stamp;
+            bool written = WriteLocal(State.ToSaveData(stamp, _cloudBaselineAt, _cloudLastAttemptAt));
+            _localSavedAt = LocalSaveStamp.Next(_localSavedAt, written, stamp);
+            if (!written) return;   // #60: keep the old stamp and push nothing under a failed one
             _dirty = false;
         }
 
@@ -486,8 +488,9 @@ namespace ProjectFrontier
             cloud.cloudLastAttemptAt = 0;   // the adopted copy supersedes any unacknowledged push (#55)
             _cloudBaselineAt = cloud.savedAtUnixMs;
             _cloudLastAttemptAt = 0;
-            WriteLocal(cloud);
-            _localSavedAt = cloud.savedAtUnixMs;
+            bool written = WriteLocal(cloud);
+            _localSavedAt = LocalSaveStamp.Next(_localSavedAt, written, cloud.savedAtUnixMs);
+            if (!written) return;   // #60: keep the old stamp and push nothing under a failed one
             _dirty = false;
             StatusFeedback?.Invoke("Guild progress restored from cloud");
             _flavorFailed.Clear();
@@ -510,7 +513,8 @@ namespace ProjectFrontier
             }
         }
 
-        private void WriteLocal(GuildSaveData snapshot)
+        /// <summary>Returns false if the write failed; callers must then keep their old stamp (#60).</summary>
+        private bool WriteLocal(GuildSaveData snapshot)
         {
             try
             {
@@ -521,10 +525,12 @@ namespace ProjectFrontier
                 File.WriteAllText(tmp, JsonUtility.ToJson(snapshot));
                 if (File.Exists(_localPath)) File.Delete(_localPath);
                 File.Move(tmp, _localPath);
+                return true;
             }
             catch (Exception e)
             {
                 Debug.LogWarning($"[Guild] Local save failed: {e.Message}");
+                return false;
             }
         }
 

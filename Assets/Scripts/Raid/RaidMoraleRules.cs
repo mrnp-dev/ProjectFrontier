@@ -54,9 +54,9 @@ namespace ProjectFrontier.Raid
         /// <summary>The relationship bonus to starting morale is small by design (#36: "small raid bonus only").</summary>
         public const int MaxRelationshipBonus = 5;
 
-        public const float PanickingDamageMultiplier = 0.5f;
-        public const float RecklessDamageMultiplier = 1.3f;
-        public const float RecklessDamageTakenMultiplier = 1.25f;
+        public const int PanickingDamagePercent = 50;
+        public const int RecklessDamagePercent = 130;
+        public const int RecklessDamageTakenPercent = 125;
 
         public static int ClampMorale(int morale) => Math.Clamp(morale, MinMorale, MaxMorale);
 
@@ -97,11 +97,11 @@ namespace ProjectFrontier.Raid
             if (t == null) throw new ArgumentNullException(nameof(t));
             switch (e)
             {
-                case RaidMoraleEvent.AllyDown: return Scale(AllyDownBase, t.FearMultiplier);
-                case RaidMoraleEvent.HeavyHit: return Scale(HeavyHitBase, t.FearMultiplier);
-                case RaidMoraleEvent.BigEnemyAppears: return Scale(BigEnemyBase, t.FearMultiplier);
-                case RaidMoraleEvent.EnemySlain: return Scale(EnemySlainBase, t.PrideMultiplier);
-                case RaidMoraleEvent.WaveCleared: return Scale(WaveClearedBase, t.PrideMultiplier);
+                case RaidMoraleEvent.AllyDown: return Scale(AllyDownBase, t.FearPercent);
+                case RaidMoraleEvent.HeavyHit: return Scale(HeavyHitBase, t.FearPercent);
+                case RaidMoraleEvent.BigEnemyAppears: return Scale(BigEnemyBase, t.FearPercent);
+                case RaidMoraleEvent.EnemySlain: return Scale(EnemySlainBase, t.PridePercent);
+                case RaidMoraleEvent.WaveCleared: return Scale(WaveClearedBase, t.PridePercent);
                 case RaidMoraleEvent.Encouraged: return t.EncourageEffect;
                 case RaidMoraleEvent.Taunted: return t.TauntEffect;
                 case RaidMoraleEvent.Flattered: return t.FlatteryEffect;
@@ -134,20 +134,23 @@ namespace ProjectFrontier.Raid
         /// <summary>Damage dealt multiplier: temperament base times the stance factor.</summary>
         public static float DamageDealtMultiplier(AdventurerTemperament t, int morale)
         {
-            float stance = Stance(t, morale) switch
+            int stancePercent = Stance(t, morale) switch
             {
-                RaidStance.Panicking => PanickingDamageMultiplier,
-                RaidStance.Reckless => RecklessDamageMultiplier,
-                _ => 1f
+                RaidStance.Panicking => PanickingDamagePercent,
+                RaidStance.Reckless => RecklessDamagePercent,
+                _ => 100
             };
-            return t.DamageMultiplier * stance;
+            return t.DamagePercent * stancePercent / 10000f;
         }
 
         /// <summary>Reckless adventurers overextend and take more damage.</summary>
         public static float DamageTakenMultiplier(AdventurerTemperament t, int morale) =>
-            Stance(t, morale) == RaidStance.Reckless ? RecklessDamageTakenMultiplier : 1f;
+            (Stance(t, morale) == RaidStance.Reckless ? RecklessDamageTakenPercent : 100) / 100f;
 
-        private static int Scale(int baseValue, float multiplier) =>
-            (int)Math.Round(baseValue * multiplier, MidpointRounding.AwayFromZero);
+        private static int Scale(int baseValue, int percent)
+        {
+            long v = (long)baseValue * percent;
+            return (int)((v >= 0 ? v + 50 : v - 50) / 100);
+        }
     }
 }
