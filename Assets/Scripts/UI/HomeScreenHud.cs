@@ -1,0 +1,137 @@
+using ProjectFrontier;
+using ProjectFrontier.Net;
+using TMPro;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.UI;
+
+/// <summary>
+/// Home screen buttons (#147), built at runtime under the existing title root: PLAY/CONTINUE, SETTINGS, QUIT, version text and a
+/// connection status line. Play stays gated by the online-only startup gate (FrontierGameLoop.StartRun re-checks it).
+/// Android back: first press shows a hint, second press quits. Polls two enums twice a second and only writes text on change.
+/// </summary>
+public sealed class HomeScreenHud : MonoBehaviour
+{
+    private FrontierShellUI _shell;
+    private TextMeshProUGUI _status, _playLabel, _hint;
+    private Button _play;
+    private ConnectionState _shownState = (ConnectionState)(-1);
+    private StartupBlockReason _shownReason = (StartupBlockReason)(-1);
+    private int _shownProgress = -1;
+    private double _lastBack = -1, _hintUntil = -1;
+    private float _nextPoll;
+
+    public static HomeScreenHud Create(FrontierShellUI shell)
+    {
+        var go = new GameObject("HomeScreenHud", typeof(RectTransform));
+        go.transform.SetParent(shell.titleRoot.transform, false);
+        var rt = (RectTransform)go.transform;
+        rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.offsetMin = rt.offsetMax = Vector2.zero;
+        var hud = go.AddComponent<HomeScreenHud>();
+        hud.Build(shell);
+        return hud;
+    }
+
+    private void Build(FrontierShellUI shell)
+    {
+        _shell = shell;
+        if (shell.titleStartButton != null) shell.titleStartButton.gameObject.SetActive(false); // replaced by PLAY below
+        Sprite solid = PixelArtFactory.GetSolidUiSprite();
+
+        _play = MakeButton("PlayButton", solid, new Vector2(0.5f, 0.34f), new Vector2(360f, 72f), 30f, new Color(0.30f, 0.62f, 0.55f, 0.95f), out _playLabel);
+        _play.onClick.AddListener(OnPlay);
+        Button settings = MakeButton("SettingsButton", solid, new Vector2(0.5f, 0.22f), new Vector2(360f, 60f), 22f, new Color(0.16f, 0.18f, 0.26f, 0.9f), out var sl);
+        sl.text = "SETTINGS";
+        settings.onClick.AddListener(() => { SynthAudioManager.Instance?.PlayUiClick(); _shell.OpenSettingsFromHome(); });
+        Button quit = MakeButton("QuitButton", solid, new Vector2(0.5f, 0.12f), new Vector2(360f, 60f), 22f, new Color(0.16f, 0.18f, 0.26f, 0.9f), out var ql);
+        ql.text = "QUIT";
+        quit.onClick.AddListener(DoQuit);
+
+        _status = MakeText("StatusText", new Vector2(0.5f, 0.44f), new Vector2(760f, 34f), 20f, TextAlignmentOptions.Center);
+        _hint = MakeText("QuitHint", new Vector2(0.5f, 0.04f), new Vector2(520f, 30f), 18f, TextAlignmentOptions.Center);
+        _hint.text = HomeScreenRules.QuitHint;
+        _hint.gameObject.SetActive(false);
+        TextMeshProUGUI ver = MakeText("VersionText", new Vector2(1f, 0f), new Vector2(240f, 26f), 16f, TextAlignmentOptions.Right);
+        var vr = ver.rectTransform; vr.pivot = new Vector2(1f, 0f); vr.anchoredPosition = new Vector2(-16f, 12f);
+        ver.text = "v" + Application.version;   // built once
+        Refresh(force: true);
+    }
+
+    private void OnEnable() { if (_shell != null) Refresh(force: true); }
+
+    private void Update()
+    {
+        if (Time.unscaledTime >= _nextPoll) { _nextPoll = Time.unscaledTime + 0.5f; Refresh(force: false); }
+        if (_hint.gameObject.activeSelf && Time.unscaledTimeAsDouble > _hintUntil) _hint.gameObject.SetActive(false);
+        var kb = Keyboard.current;
+        if (kb != null && kb.escapeKey.wasPressedThisFrame) OnBack();   // Android back arrives as Escape
+    }
+
+    private void OnBack()
+    {
+        if (_shell.CloseHomeSettings()) return;
+        double now = Time.unscaledTimeAsDouble;
+        if (HomeScreenRules.OnBack(ref _lastBack, now) == HomeBackResult.Quit) { DoQuit(); return; }
+        _hintUntil = now + HomeScreenRules.BackQuitWindowSeconds;
+        _hint.gameObject.SetActive(true);
+    }
+
+    private void OnPlay()
+    {
+        SynthAudioManager.Instance?.PlayUiClick();
+        FrontierGameLoop.Instance?.StartRun();   // refuses while the startup gate has not passed
+    }
+
+    private static void DoQuit()
+    {
+#if UNITY_EDITOR
+        UnityEditor.EditorApplication.isPlaying = false;
+#else
+        Application.Quit();   // OnApplicationQuit on the managers saves
+#endif
+    }
+
+    private void Refresh(bool force)
+    {
+        var net = FrontierConnectionManager.Instance;
+        ConnectionState state = net != null && net.Monitor != null ? net.Monitor.State : ConnectionState.Checking;
+        StartupBlockReason reason = net != null && net.Monitor != null ? net.Monitor.BlockReason : StartupBlockReason.None;
+        if (force || state != _shownState || reason != _shownReason)
+        {
+            _shownState = state; _shownReason = reason;
+            _status.text = HomeScreenRules.Status(state, reason);
+            _status.color = HomeScreenRules.CanPlay(state) ? new Color(0.65f, 0.9f, 0.7f) : new Color(1f, 0.75f, 0.5f);
+            _play.interactable = HomeScreenRules.CanPlay(state);
+        }
+        var day = FrontierDayCycleManager.Instance;
+        int progress = day != null && day.CurrentDay > 1 ? 1 : 0;
+        if (force || progress != _shownProgress)
+        {
+            _shownProgress = progress;
+            _playLabel.text = HomeScreenRules.PlayLabel(progress == 1);
+        }
+    }
+
+    private Button MakeButton(string name, Sprite solid, Vector2 anchor, Vector2 size, float font, Color color, out TextMeshProUGUI label)
+    {
+        var go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button));
+        go.transform.SetParent(transform, false);
+        var img = go.GetComponent<Image>(); img.sprite = solid; img.color = color;
+        var rt = (RectTransform)go.transform;
+        rt.anchorMin = rt.anchorMax = anchor; rt.pivot = new Vector2(0.5f, 0.5f); rt.anchoredPosition = Vector2.zero; rt.sizeDelta = size;
+        label = MakeText("Label", Vector2.zero, size, font, TextAlignmentOptions.Center, go.transform);
+        var lr = label.rectTransform; lr.anchorMin = Vector2.zero; lr.anchorMax = Vector2.one; lr.offsetMin = lr.offsetMax = Vector2.zero;
+        label.raycastTarget = false;
+        return go.GetComponent<Button>();
+    }
+
+    private TextMeshProUGUI MakeText(string name, Vector2 anchor, Vector2 size, float font, TextAlignmentOptions align, Transform parent = null)
+    {
+        var go = new GameObject(name, typeof(RectTransform));
+        go.transform.SetParent(parent != null ? parent : transform, false);
+        var t = go.AddComponent<TextMeshProUGUI>();
+        t.fontSize = font; t.alignment = align; t.color = Color.white; t.raycastTarget = false;
+        var rt = t.rectTransform; rt.anchorMin = rt.anchorMax = anchor; rt.pivot = new Vector2(0.5f, 0.5f); rt.anchoredPosition = Vector2.zero; rt.sizeDelta = size;
+        return t;
+    }
+}

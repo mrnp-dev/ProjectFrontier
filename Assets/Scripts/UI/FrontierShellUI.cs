@@ -127,7 +127,7 @@ namespace ProjectFrontier
                     float alpha = Mathf.Lerp(0.5f, 1f, 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * (Mathf.PI * 2f / 1.6f)));
                     titlePromptText.color = FrontierPalette.WithAlpha(FrontierPalette.CreamParchment, alpha);
                 }
-                if (Keyboard.current != null && Keyboard.current.anyKey.wasPressedThisFrame)
+                if (Keyboard.current != null && Keyboard.current.anyKey.wasPressedThisFrame && !Keyboard.current.escapeKey.wasPressedThisFrame && !_homeSettingsOpen)
                 {
                     loop.StartRun();
                 }
@@ -185,15 +185,35 @@ namespace ProjectFrontier
             return n + digits;
         }
 
+        private bool _homeSettingsOpen;
+
+        /// <summary>Home screen (#147): shows the existing settings panel over the title.</summary>
+        public void OpenSettingsFromHome()
+        {
+            if (pauseRoot == null) return;
+            _homeSettingsOpen = true;
+            pauseRoot.SetActive(true);
+        }
+
+        /// <summary>Closes the settings panel if Home opened it. Returns true when it did.</summary>
+        public bool CloseHomeSettings()
+        {
+            if (!_homeSettingsOpen) return false;
+            _homeSettingsOpen = false;
+            if (pauseRoot != null) pauseRoot.SetActive(false);
+            return true;
+        }
+
         private void WireButtons()
         {
+            if (titleRoot != null && GetComponentInChildren<HomeScreenHud>(true) == null) HomeScreenHud.Create(this);
             if (titleStartButton != null) titleStartButton.onClick.AddListener(() => FrontierGameLoop.Instance?.StartRun());
             if (hudPauseButton != null) hudPauseButton.onClick.AddListener(() => { SynthAudioManager.Instance?.PlayUiClick(); FrontierGameLoop.Instance?.SetPaused(true); });
             if (hudSettingsButton != null) hudSettingsButton.onClick.AddListener(() => { SynthAudioManager.Instance?.PlayUiClick(); FrontierGameLoop.Instance?.SetPaused(true); });
             if (hudInteractButton != null) hudInteractButton.onClick.AddListener(() => PlayerController2D.Instance?.TryInteract());
             if (dialogueNextButton != null) dialogueNextButton.onClick.AddListener(() => FrontierGameLoop.Instance?.AdvanceDialogue());
 
-            if (resumeButton != null) resumeButton.onClick.AddListener(() => { SynthAudioManager.Instance?.PlayUiClick(); FrontierGameLoop.Instance?.SetPaused(false); });
+            if (resumeButton != null) resumeButton.onClick.AddListener(() => { SynthAudioManager.Instance?.PlayUiClick(); if (!CloseHomeSettings()) FrontierGameLoop.Instance?.SetPaused(false); });
             if (pauseRestartButton != null) pauseRestartButton.onClick.AddListener(() => { SynthAudioManager.Instance?.PlayUiClick(); FrontierGameLoop.Instance?.RestartRun(); });
             if (pauseTitleButton != null) pauseTitleButton.onClick.AddListener(() => { SynthAudioManager.Instance?.PlayUiClick(); FrontierGameLoop.Instance?.ReturnToTitle(); });
             if (endRestartButton != null) endRestartButton.onClick.AddListener(() => { SynthAudioManager.Instance?.PlayUiClick(); FrontierGameLoop.Instance?.RestartRun(); });
