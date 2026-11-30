@@ -117,6 +117,58 @@ namespace ProjectFrontier.Raid.Tests
             Assert.AreEqual(st.wavesTotal, sim.WavesCleared);
         }
 
+        // ---- #75: coins (farm save) and raid result (social save) are two writes; a kill between them pays exactly once.
+
+        /// <summary>Models the two files. Returns the coins after a resolve that is killed at the given point and then reloaded and resolved again.</summary>
+        private static int ResolveWithKill(int killAt, int startCoins, out bool flagAtEnd)
+        {
+            int diskCoins = startCoins, diskMarker = 0; bool diskFlag = false;
+            RaidState st = RaidState.Schedule(3, new RaidScheduleConfig()); st.plannedDay = 4;
+            int key = RaidAftermathLedger.KeyFor(st);
+            for (int attempt = 0; attempt < 2; attempt++)
+            {
+                int coins = diskCoins, marker = diskMarker; bool flag = diskFlag;   // (re)load both files
+                if (!flag)
+                {
+                    RaidAftermath a = RaidOutcomeRules.Aftermath(RaidOutcome.Overrun, coins, 0);
+                    if (RaidAftermathLedger.ShouldApply(flag, marker, key))
+                    {
+                        coins += a.GoldDelta; marker = key;
+                        if (attempt == 0 && killAt == 0) continue;                 // killed before any write
+                        diskCoins = coins; diskMarker = marker;                    // farm write: coins + marker together
+                        if (attempt == 0 && killAt == 1) continue;                 // killed between the two writes
+                    }
+                    flag = true; diskFlag = flag;                                  // social write
+                }
+            }
+            flagAtEnd = diskFlag;
+            return diskCoins;
+        }
+
+        [TestCase(-1)]   // no kill
+        [TestCase(0)]    // killed before either write: nothing paid, pays on resume
+        [TestCase(1)]    // killed after the farm write, before the social write: marker stops a second payment
+        public void LostRaidCoinCost_IsAppliedExactlyOnce_WhateverTheKillPoint(int killAt)
+        {
+            RaidAftermath expected = RaidOutcomeRules.Aftermath(RaidOutcome.Overrun, 200, 0);
+            Assert.Less(expected.GoldDelta, 0);
+            int coins = ResolveWithKill(killAt, 200, out bool flag);
+            Assert.AreEqual(200 + expected.GoldDelta, coins);
+            Assert.IsTrue(flag);
+        }
+
+        [Test]
+        public void Ledger_OldSavesAndRepeatKeys()
+        {
+            var st = RaidState.Schedule(1, new RaidScheduleConfig());
+            st.plannedDay = 0;
+            Assert.AreEqual(1, RaidAftermathLedger.KeyFor(st));        // never 0, so "no marker" is distinct
+            Assert.IsTrue(RaidAftermathLedger.ShouldApply(false, 0, 4));   // old farm save: marker 0
+            Assert.IsFalse(RaidAftermathLedger.ShouldApply(false, 4, 4));  // paid already, flag lost in the kill
+            Assert.IsFalse(RaidAftermathLedger.ShouldApply(true, 0, 4));   // flag set: never again
+            Assert.IsTrue(RaidAftermathLedger.ShouldApply(false, 4, 7));   // a later raid still pays
+        }
+
         [Test]
         public void Raiders_WalkInVisibly_BeforeDefendersCanHitThem()
         {
