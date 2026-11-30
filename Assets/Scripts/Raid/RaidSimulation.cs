@@ -18,6 +18,8 @@ namespace ProjectFrontier.Raid
         public const int FighterDamage = 6;
         public const int GateDamage = 5;          // town integrity lost per raider that reaches the centre
         public const float MaxRaidSeconds = 240f;
+        /// <summary>Defenders only hit raiders within this many flow-field steps of the gate (#81: they used to hit raiders anywhere, so every raider died at the spawn point, unseen).</summary>
+        public const int EngageRange = 14;
 
         public static int WaveSize(int wave) => Math.Min(MaxRaiders, 4 + 3 * Math.Max(0, wave));
 
@@ -43,6 +45,12 @@ namespace ProjectFrontier.Raid
         public int RaiderX(int i) => _x[i];
         public int RaiderY(int i) => _y[i];
         public bool IsBrute(int i) => _hp[i] > RaiderHp;
+        /// <summary>True while the raider is inside the defenders' reach (the view tints it).</summary>
+        public bool IsEngaged(int i) => i >= 0 && i < MaxRaiders && _alive[i] && _field.Distance(_x[i], _y[i]) <= EngageRange;
+        /// <summary>Counts fight rounds; the view pulses the defenders when it changes.</summary>
+        public int FightRound => _fightTick;
+        public int SpawnX => _spawnX;
+        public int SpawnY => _spawnY;
 
         public RaidSimulation(RaidState state, RaidFlowField field, int spawnX, int spawnY)
         {
@@ -180,6 +188,7 @@ namespace ProjectFrontier.Raid
             {
                 if (!_alive[i]) continue;
                 int d = _field.Distance(_x[i], _y[i]);
+                if (d > EngageRange) continue;   // out of reach: still walking in
                 if (d < bestD) { bestD = d; best = i; }
             }
             return best;

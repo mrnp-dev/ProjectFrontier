@@ -118,6 +118,63 @@ namespace ProjectFrontier.Raid.Tests
         }
 
         [Test]
+        public void Raiders_WalkInVisibly_BeforeDefendersCanHitThem()
+        {
+            // #81: defenders used to hit raiders anywhere, so each one died at the spawn point and nothing was seen walking.
+            RaidFlowField f = OpenField(out int sx, out int sy);   // spawn is 17 steps from the gate, reach is 12
+            var sim = new RaidSimulation(Defended(60), f, sx, sy);
+            for (int i = 0; i < 20; i++) sim.Tick(0.1f);           // 2 s
+            Assert.Greater(sim.AliveCount, 0, "raiders must still be alive and walking");
+            Assert.AreEqual(0, sim.WavesCleared);
+            int seen = 0;
+            for (int i = 0; i < RaidSimulation.MaxRaiders; i++)
+            {
+                if (!sim.IsAlive(i)) continue;
+                seen++;
+                Assert.IsFalse(sim.IsEngaged(i), "out of reach at the start of the walk");
+                Assert.LessOrEqual(sim.RaiderX(i), sx);
+            }
+            Assert.Greater(seen, 0);
+        }
+
+        [Test]
+        public void Raiders_MoveTowardTheGate_AndGetEngagedInRange()
+        {
+            RaidFlowField f = OpenField(out int sx, out int sy);
+            var sim = new RaidSimulation(Defended(60), f, sx, sy);
+            bool engaged = false; int minX = sx; int rounds0 = sim.FightRound;
+            for (int i = 0; i < 400 && !sim.Finished; i++)
+            {
+                sim.Tick(0.1f);
+                for (int r = 0; r < RaidSimulation.MaxRaiders; r++)
+                {
+                    if (!sim.IsAlive(r)) continue;
+                    minX = Mathf.Min(minX, sim.RaiderX(r));
+                    if (sim.IsEngaged(r)) engaged = true;
+                }
+            }
+            Assert.IsTrue(engaged, "defenders must engage raiders that reach their range");
+            Assert.LessOrEqual(minX, 1 + RaidSimulation.EngageRange, "raiders walk into the engage zone");
+            Assert.Greater(sim.FightRound, rounds0);
+        }
+
+        [Test]
+        public void LateDaySave_ResolvesWithoutRaid_AndAnActiveRaidResumes()
+        {
+            // Owner's save is on day 21: an old save has no raid field, its planned raid day (2-5) is long past.
+            RaidState s = RaidPersistence.Load(null, 5, new RaidScheduleConfig());
+            Assert.AreEqual(RaidPhase.Resolved, s.OnNewDay(21));
+            Assert.AreEqual(RaidOutcome.None, s.Outcome);   // skipped cleanly, no penalty
+
+            var live = RaidState.Schedule(5, new RaidScheduleConfig());
+            live.Begin(new[] { "tobin" }, new[] { 50 });
+            live.plannedDay = 21;
+            RaidState back = RaidPersistence.Load(RaidPersistence.ToJson(live), 9, new RaidScheduleConfig());
+            Assert.AreEqual(RaidPhase.Active, back.Phase);
+            Assert.AreEqual(21, back.plannedDay);
+        }
+
+        [Test]
         public void NoDefenders_IsOverrun_ButOnlySoftLoss()
         {
             RaidFlowField f = OpenField(out int sx, out int sy);
