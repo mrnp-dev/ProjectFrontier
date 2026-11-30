@@ -98,6 +98,12 @@ namespace ProjectFrontier.Net
         public bool IsWriteInFlight { get; private set; }
         public bool HasPendingWrite { get; private set; }
         public bool ActedBeforeReconcile { get; private set; }
+        /// <summary>
+        /// Set by the owner while its last local write failed (#63). The live state then no longer matches the stamped
+        /// local file, so nothing is pushed (neither from <see cref="RequestWrite"/>, the <see cref="Tick"/> timer nor the
+        /// reconcile push) until a later local write succeeds and clears it. The write stays pending meanwhile.
+        /// </summary>
+        public bool LocalWriteFailed { get; set; }
         public CloudReconcileAction LastAction { get; private set; } = CloudReconcileAction.Retry;
         public string LastStatus { get; private set; } = "Local cache";
         public int ReadAttempts { get; private set; }
@@ -276,6 +282,11 @@ namespace ProjectFrontier.Net
                     if (!_writesAllowed())
                     {
                         _lastWriteAt = _clock();   // stays pending; retry on the interval
+                        break;
+                    }
+                    if (LocalWriteFailed)
+                    {
+                        _lastWriteAt = _clock();   // #63: stays pending until a local write succeeds
                         break;
                     }
                     HasPendingWrite = false;

@@ -228,6 +228,7 @@ namespace ProjectFrontier
             SocialSaveData snapshot = State.ToSaveData(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), _cloudBaselineAt, _cloudLastAttemptAt);
             bool written = WriteLocal(snapshot);
             _localSavedAt = LocalSaveStamp.Next(_localSavedAt, written, snapshot.savedAtUnixMs);
+            if (_cloud != null) _cloud.LocalWriteFailed = !written;   // #63: the timer must not push under a failed write either
             if (!written) return;   // #60: keep the old stamp and push nothing under a failed one
             _dirty = false;
             _cloud?.RequestWrite(forceCloud);
@@ -265,6 +266,7 @@ namespace ProjectFrontier
             long stamp = _dirty ? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() : _localSavedAt;
             bool written = WriteLocal(State.ToSaveData(stamp, _cloudBaselineAt, _cloudLastAttemptAt));
             _localSavedAt = LocalSaveStamp.Next(_localSavedAt, written, stamp);
+            if (_cloud != null) _cloud.LocalWriteFailed = !written;   // #63: the timer must not push under a failed write either
             if (!written) return;   // #60: keep the old stamp and push nothing under a failed one
             _dirty = false;
         }
@@ -289,6 +291,7 @@ namespace ProjectFrontier
             _cloudLastAttemptAt = 0;
             bool written = WriteLocal(cloud);
             _localSavedAt = LocalSaveStamp.Next(_localSavedAt, written, cloud.savedAtUnixMs);
+            if (_cloud != null) _cloud.LocalWriteFailed = !written;   // #63: the timer must not push under a failed write either
             if (!written) return;   // #60: keep the old stamp and push nothing under a failed one
             _dirty = false;
             Debug.Log("[Social] Progress restored from cloud.");
