@@ -173,6 +173,14 @@ Result: The player visibly experiences consequences across town—like Mira ques
 | **Pets** | Combat assist, gathering perks, cozy charm | Care & taming items via Pip, farm crops |
 | **Town Raids (Day 5)** | Town survival, major reputation swings, endgame test | Gear (Bram), potions (Farm/Pip), NPC loyalty (Gossip & Chat) |
 
+### Pets (#23)
+
+- **Taming via Pip.** At the herb stall, Pip offers two beasts: the **Fernfox** (Guardian: 60G + 3 Moonmint, favourite Sunpetal) and the **Thistlehog** (Forager: 45G + 2 Sunpetal, favourite Emberroot). The fee uses Pip's standing price (friends pay less). Pip refuses while she's an Enemy. You can have one companion at a time, and taming is all or nothing.
+- **Care at the homestead pen.** Herbs from the farm add fullness (Moonmint 30, Sunpetal 40, Emberroot 60). Fullness drops by 35 per in-game day, including offline catch-up, capped at 10 days. Feeding gives bond once per day (+6, or +10 with the favourite herb), and a ruins run together gives +3 once per day. **Cozy rule:** hunger never hurts, kills or drives the pet away, and bond never drops. A hungry pet (under 25) just naps in the pen until you feed it. Bond level is LV1 at 0, LV2 at 40 and LV3 at 80.
+- **Follow and assist.** A fed pet that's set to follow trails you through the homestead and village. It paths with the shared `FrameBudgetedNavQueue`/A* nav grid and steers directly in the open meadow. Each day it digs up 2 finds (+1 for Foragers, + upgrade bonus) from seeded dig spots: seeds and herbs, and rarely ruin iron for Foragers. In the ruins it fights with the #22 ally AI (Guardian → Fight, Forager → Hold; low HP → back off) on the spatial hash Ally layer. If it's knocked out, it trots home to the pen for the rest of the run with no penalty.
+- **Upgrades** come from ruins loot and need bond: Woven Collar (LV1, 2 Moss Hide, 40G), Iron-Studded Collar (LV2, 4 Ruin Iron + 2 Beetle Shell, 90G) and Heartstone Charm (LV3, Warden Heartstone + Ruin Idol, 160G). Each adds damage, HP and forage finds.
+- **Saves.** Pet state is stored in the farm save (local + Cloud Save). Older saves load as "no pet yet".
+
 ---
 
 ## 8. Art & Audio Direction

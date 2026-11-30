@@ -223,8 +223,11 @@ namespace ProjectFrontier.Combat.Tests
         [Test]
         public void Save_OldFarmSaveWithoutPet_LoadsAsNoPet()
         {
-            const string preIssue23 = "{\"version\":2,\"lastDay\":3,\"inventory\":{},\"plots\":[]}";
-            var farm = JsonUtility.FromJson<FarmSaveData>(preIssue23);
+            Assert.AreEqual(4, FarmSaveData.CurrentVersion, "pets bumped the farm save to v4");
+            const string v3 = "{\"version\":3,\"savedAtUnixMs\":1000,\"lastDay\":3,\"inventory\":{\"version\":1,\"gold\":30},\"plots\":[]}";
+            var farm = JsonUtility.FromJson<FarmSaveData>(v3);
+            Assert.AreEqual(3, farm.version);
+            Assert.AreEqual(30, farm.inventory.gold);
             var pet = new PetState();
             pet.LoadFrom(farm.pet);
             Assert.IsFalse(pet.HasPet);
