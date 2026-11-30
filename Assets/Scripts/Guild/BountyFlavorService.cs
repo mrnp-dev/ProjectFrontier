@@ -34,10 +34,13 @@ namespace ProjectFrontier.Guild
         public const int MaxFlavorChars = 160;
         public const int MaxFlavorTokens = 96;
         public const float DefaultTimeoutSeconds = 8f;
+        /// <summary>Feature tag for session token usage stats (#25).</summary>
+        public const string FeatureTag = "bounty_flavor";
 
         private readonly ILLMProvider _provider;
         private readonly Func<bool> _isOnline;
         private readonly float _timeoutSeconds;
+        private readonly LlmUsageStats _usage;
 
         [Serializable]
         private class FlavorWire
@@ -47,8 +50,9 @@ namespace ProjectFrontier.Guild
             public string notice;
         }
 
-        public BountyFlavorService(ILLMProvider provider, Func<bool> isOnline = null, float timeoutSeconds = DefaultTimeoutSeconds)
+        public BountyFlavorService(ILLMProvider provider, Func<bool> isOnline = null, float timeoutSeconds = DefaultTimeoutSeconds, LlmUsageStats usage = null)
         {
+            _usage = usage;
             _provider = provider;
             _isOnline = isOnline ?? (() => true);
             _timeoutSeconds = Math.Max(0.5f, timeoutSeconds);
@@ -105,6 +109,7 @@ namespace ProjectFrontier.Guild
             {
                 LlmCompletion completion = await _provider.CompleteAsync(req, linkedCts.Token);
                 ConnectionReports.Success(ConnectionSource.Llm);
+                _usage?.RecordFeature(FeatureTag, completion?.PromptTokens ?? req.EstimatedInputTokens, completion?.CompletionTokens ?? 0, false);
                 string parsed = ParseFlavor(completion?.Text);
                 if (!string.IsNullOrWhiteSpace(parsed))
                     return new BountyFlavorResult(parsed, false, null, _provider.Name);
@@ -115,11 +120,13 @@ namespace ProjectFrontier.Guild
             {
                 if (ct.IsCancellationRequested) throw;
                 ConnectionReports.Failure(ConnectionSource.Llm, "timeout");
+                _usage?.RecordFeature(FeatureTag, req.EstimatedInputTokens, 0, true);
                 return new BountyFlavorResult(fallback, true, "timeout", _provider.Name);
             }
             catch (Exception e)
             {
                 ConnectionReports.Outcome(ConnectionSource.Llm, !LlmTurnService.IsTransport(e), e.Message);
+                _usage?.RecordFeature(FeatureTag, req.EstimatedInputTokens, 0, true);
                 return new BountyFlavorResult(fallback, true, e.Message, _provider.Name);
             }
         }

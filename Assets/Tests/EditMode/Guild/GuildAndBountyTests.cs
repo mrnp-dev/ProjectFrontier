@@ -137,6 +137,47 @@ namespace ProjectFrontier.Guild.Tests
         }
 
         [Test]
+        public void BountyFlavorService_CountsTokensInSessionUsage()
+        {
+            BountyDef def = GuildCatalog.GetBounty(GuildCatalog.BountyMoonmintSupplies);
+            var usage = new LlmUsageStats();
+            var ok = new FakeOnlineProvider((req, ct) => Task.FromResult(new LlmCompletion
+            {
+                Text = "{\"flavor\":\"Fog rolled down the ridge before dawn.\"}", PromptTokens = 120, CompletionTokens = 20
+            }));
+            new BountyFlavorService(ok, () => true, 2f, usage).GenerateFlavorAsync(def, 2, GuildRank.Bronze).GetAwaiter().GetResult();
+            var f = usage.GetFeature(BountyFlavorService.FeatureTag);
+            Assert.IsNotNull(f);
+            Assert.AreEqual(1, f.Calls);
+            Assert.AreEqual(120, f.PromptTokens);
+            Assert.AreEqual(20, f.CompletionTokens);
+            Assert.AreEqual(0, f.Failures);
+
+            var bad = new FakeOnlineProvider((req, ct) => throw new LlmProviderException("HTTP 503"));
+            new BountyFlavorService(bad, () => true, 2f, usage).GenerateFlavorAsync(def, 2, GuildRank.Bronze).GetAwaiter().GetResult();
+            Assert.AreEqual(2, usage.GetFeature(BountyFlavorService.FeatureTag).Calls);
+            Assert.AreEqual(1, usage.GetFeature(BountyFlavorService.FeatureTag).Failures);
+
+            // Offline/static path makes no call, so it records nothing.
+            var offUsage = new LlmUsageStats();
+            new BountyFlavorService(new MockLlmProvider(), () => true, 2f, offUsage).GenerateFlavorAsync(def, 2, GuildRank.Bronze).GetAwaiter().GetResult();
+            Assert.IsNull(offUsage.GetFeature(BountyFlavorService.FeatureTag));
+        }
+
+        [Test]
+        public void UsageReport_SumsChatAndEveryFeature()
+        {
+            var u = new LlmUsageStats();
+            u.RecordFeature(BountyFlavorService.FeatureTag, 100, 10, false);
+            u.RecordFeature("memory_extract", 200, 30, false);
+            Assert.AreEqual(340, u.TotalTokensAllFeatures());
+            string r = u.Report();
+            StringAssert.Contains("bounty_flavor: calls=1", r);
+            StringAssert.Contains("memory_extract: calls=1", r);
+            StringAssert.Contains("total tokens: 340", r);
+        }
+
+        [Test]
         public void BountyFlavorService_ParsesJson_AndFallsBackCleanlyOfflineOrOnError()
         {
             BountyDef def = GuildCatalog.GetBounty(GuildCatalog.BountyMoonmintSupplies);
