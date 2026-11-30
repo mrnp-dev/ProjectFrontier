@@ -1,3 +1,4 @@
+using ProjectFrontier.Settings;
 using UnityEngine;
 
 namespace ProjectFrontier
@@ -16,6 +17,8 @@ namespace ProjectFrontier
 
         private float _musicVolume = 0.8f;
         private float _sfxVolume = 0.85f;
+        // #151: volumes persist as optional PlayerPrefs fields (no save-version change). Saved only when a value changes.
+        private readonly PlayerPrefsVolumeStore _volumeStore = new PlayerPrefsVolumeStore();
         private float _pauseDuck = 1f;
 
         private AudioSource _ambientSource;
@@ -33,8 +36,11 @@ namespace ProjectFrontier
             get => _musicVolume;
             set
             {
-                _musicVolume = Mathf.Clamp01(value);
+                float v = AudioVolumePrefs.Clamp01(value);
+                if (v == _musicVolume) return;
+                _musicVolume = v;
                 ApplyGains();
+                AudioVolumePrefs.Save(_volumeStore, _musicVolume, _sfxVolume);
             }
         }
 
@@ -43,8 +49,11 @@ namespace ProjectFrontier
             get => _sfxVolume;
             set
             {
-                _sfxVolume = Mathf.Clamp01(value);
+                float v = AudioVolumePrefs.Clamp01(value);
+                if (v == _sfxVolume) return;
+                _sfxVolume = v;
                 ApplyGains();
+                AudioVolumePrefs.Save(_volumeStore, _musicVolume, _sfxVolume);
             }
         }
 
@@ -75,6 +84,10 @@ namespace ProjectFrontier
             _sfxSource.loop = false;
             _sfxSource.playOnAwake = false;
             _sfxSource.spatialBlend = 0f;
+
+            AudioVolumePrefs.Load(_volumeStore, _musicVolume, _sfxVolume, out float music, out float sfx);
+            _musicVolume = music;
+            _sfxVolume = sfx;
 
             GenerateClips();
             ApplyGains();
