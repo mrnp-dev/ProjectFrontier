@@ -388,6 +388,12 @@ namespace ProjectFrontier
             if (pressed && mode == AttackMode.PickUp) { CollectPickupAt(pickupIndex, ppos); pressed = false; }
             bool attack = (pressed && mode == AttackMode.Attack) || held;
             bool dodge = _hud != null && _hud.Dodge.ConsumePress();
+            if (_hud != null)
+            {
+                _hud.SetSkillCount(SkillBarRules.PlaceholderSkillCount(WeaponTier()));
+                // Placeholder skills (#94): presses are consumed; the effects arrive with the skill data in iteration 3.
+                for (int si = 0; si < _hud.SkillButtons.Length; si++) _hud.SkillButtons[si].ConsumePress();
+            }
             bool potion = _hud != null && _hud.Potion.ConsumePress();
             if (kb != null)
             {

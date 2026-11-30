@@ -26,6 +26,8 @@ namespace ProjectFrontier
         public Button LyraToggle { get; private set; }
         /// <summary>Reserved anchors for up to four weapon skill buttons (#94), laid out by <see cref="CombatButtonLayout"/>.</summary>
         public RectTransform[] SkillSlots { get; private set; }
+        public CombatPressButton[] SkillButtons { get; private set; }
+        private int _shownSkillCount = -1;
 
         private RectTransform _numbersRoot;
         private GameObject _combatButtons, _hpRoot, _bossRoot, _lyraRoot;
@@ -90,16 +92,15 @@ namespace ProjectFrontier
             Attack = MakeButton(_combatButtons.transform, "AttackButton", panel, "ATTACK", 20f, FrontierPalette.Terracotta, CombatSlot.Attack, out _attackText);
             Dodge = MakeButton(_combatButtons.transform, "DodgeButton", panel, "DODGE", 15f, FrontierPalette.ElderIndigo, CombatSlot.Dodge, out _);
             Potion = MakeButton(_combatButtons.transform, "PotionButton", panel, "SALVE", 14f, FrontierPalette.HerbOlive, CombatSlot.Potion, out _potionText);
-            // Empty anchors for the four weapon skill buttons (#94). Inactive until that feature fills them.
+            // Weapon skill buttons (#94): four pooled-once buttons in the reserved slots, shown by SkillBarRules.
+            SkillButtons = new CombatPressButton[CombatButtonLayout.SkillSlotCount];
             SkillSlots = new RectTransform[CombatButtonLayout.SkillSlotCount];
             for (int i = 0; i < SkillSlots.Length; i++)
             {
-                var slotGo = new GameObject("SkillSlot" + (i + 1), typeof(RectTransform));
-                slotGo.transform.SetParent(_combatButtons.transform, false);
-                var slotRt = (RectTransform)slotGo.transform;
-                ApplySlot(slotRt, CombatButtonLayout.SkillSlot(i));
-                slotGo.SetActive(false);
-                SkillSlots[i] = slotRt;
+                SkillButtons[i] = MakeButton(_combatButtons.transform, "SkillButton" + (i + 1), panel, SkillBarRules.Label(i), 13f,
+                    FrontierPalette.ElderIndigo, CombatButtonLayout.SkillSlot(i), out _);
+                SkillSlots[i] = (RectTransform)SkillButtons[i].transform;
+                SkillButtons[i].gameObject.SetActive(false);
             }
             _potionImage = Potion.GetComponent<Image>();
 
@@ -178,6 +179,15 @@ namespace ProjectFrontier
             if (mode == _shownAttackMode) return;
             _shownAttackMode = mode;
             if (_attackText != null) _attackText.SetText(AttackContext.Label(mode));
+        }
+
+        /// <summary>Shows only as many skill buttons as the weapon has skills (max 4). Acts only on a change.</summary>
+        public void SetSkillCount(int skillCount)
+        {
+            int n = SkillBarRules.VisibleCount(skillCount);
+            if (n == _shownSkillCount) return;
+            _shownSkillCount = n;
+            for (int i = 0; i < SkillButtons.Length; i++) SkillButtons[i].gameObject.SetActive(SkillBarRules.IsVisible(i, n));
         }
 
         public void SetPotionCount(int count)
