@@ -517,9 +517,9 @@ namespace ProjectFrontier.Combat.Tests
         [Test]
         public void GearTiers_SurviveSave_AndOldSavesStartAtTierZero()
         {
-            var inv = RichWith((ItemCatalog.OreRuinIron, 4), (ItemCatalog.PartBeetleShell, 3));
-            inv.TryForge(GearSlot.Weapon, RelationshipState.Neutral, out _, out _);
-            inv.TryForge(GearSlot.Armor, RelationshipState.Neutral, out _, out _);
+            var inv = RichWith((ItemCatalog.OreRuinIron, 5), (ItemCatalog.PartBeetleShell, 3));
+            Assert.IsTrue(inv.TryForge(GearSlot.Weapon, RelationshipState.Neutral, out _, out _));
+            Assert.IsTrue(inv.TryForge(GearSlot.Armor, RelationshipState.Neutral, out _, out _));
             InventorySaveData data = inv.ToSaveData();
             string json = JsonUtility.ToJson(data);
 
