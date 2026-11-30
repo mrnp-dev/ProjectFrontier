@@ -165,6 +165,19 @@ namespace ProjectFrontier.Guild.Tests
         }
 
         [Test]
+        public void UsageReport_SumsChatAndEveryFeature()
+        {
+            var u = new LlmUsageStats();
+            u.RecordFeature(BountyFlavorService.FeatureTag, 100, 10, false);
+            u.RecordFeature("memory_extract", 200, 30, false);
+            Assert.AreEqual(340, u.TotalTokensAllFeatures());
+            string r = u.Report();
+            StringAssert.Contains("bounty_flavor: calls=1", r);
+            StringAssert.Contains("memory_extract: calls=1", r);
+            StringAssert.Contains("total tokens: 340", r);
+        }
+
+        [Test]
         public void BountyFlavorService_ParsesJson_AndFallsBackCleanlyOfflineOrOnError()
         {
             BountyDef def = GuildCatalog.GetBounty(GuildCatalog.BountyMoonmintSupplies);

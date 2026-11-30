@@ -50,6 +50,26 @@ namespace ProjectFrontier.Llm
             f.CompletionTokens += completionTokens;
         }
 
+        /// <summary>Tokens (prompt + completion) across chat turns and every recorded feature (#25 budget report).</summary>
+        public long TotalTokensAllFeatures()
+        {
+            long t = TotalPromptTokens + TotalCompletionTokens;
+            foreach (var kv in _features) t += kv.Value.PromptTokens + kv.Value.CompletionTokens;
+            return t;
+        }
+
+        /// <summary>One line per source for the 5-day slice report: chat turns plus each feature tag.</summary>
+        public string Report()
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.Append("chat: ").Append(ToString());
+            var keys = new System.Collections.Generic.List<string>(_features.Keys);
+            keys.Sort(System.StringComparer.Ordinal);
+            for (int i = 0; i < keys.Count; i++) sb.Append("\n").Append(keys[i]).Append(": ").Append(_features[keys[i]]);
+            sb.Append("\ntotal tokens: ").Append(TotalTokensAllFeatures());
+            return sb.ToString();
+        }
+
         public FeatureUsage GetFeature(string tag) => _features.TryGetValue(tag, out var f) ? f : null;
 
         public override string ToString() =>
