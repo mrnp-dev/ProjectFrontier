@@ -107,6 +107,8 @@ namespace ProjectFrontier.Farm
         /// <summary>savedAt of the last cloud push this device started (0 = none recorded; older saves load as 0). #55</summary>
         public long cloudLastAttemptAt;
         public int lastDay;
+        /// <summary>Energy 0..100 (#69). -1 = not saved: saves from before #69 load with full energy. Optional field, no version bump.</summary>
+        public int energy = -1;
         public InventorySaveData inventory = new InventorySaveData();
         public List<PlotSaveEntry> plots = new List<PlotSaveEntry>();
         /// <summary>The companion (#23). Saves from before #23 load with an empty species: no pet yet.</summary>

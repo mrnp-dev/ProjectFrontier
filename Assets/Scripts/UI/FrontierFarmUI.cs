@@ -346,6 +346,12 @@ namespace ProjectFrontier
                     AddActionRow(left, sub, "DRINK", true, FrontierPalette.HearthGold,
                         () => { mgr.UsePotion(id, out string msg); ShowFeedbackToast(msg); });
                 }
+                else if (item.Category == ItemCategory.Herb)
+                {
+                    string id = item.Id;
+                    AddActionRow(left, sub, "EAT", true, FrontierPalette.HearthGold,
+                        () => { mgr.EatItem(id, out string msg); ShowFeedbackToast(msg); });
+                }
                 else if (item.Category == ItemCategory.Material)
                 {
                     AddActionRow(left, $"{sub} (SELL {item.SellPrice}G AT BRAM'S)", "LOOT", false, FrontierPalette.ForgeSoot, null);

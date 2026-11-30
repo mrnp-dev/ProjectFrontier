@@ -404,6 +404,7 @@ namespace ProjectFrontier
         {
             int step = Player.TryAttack();
             if (step < 0) return;
+            _farm?.SpendEnergy(EnergyAction.CombatSwing);   // small cost, never blocks (#69)
 
             // Aim assist: turn toward the nearest enemy in reach (touch-friendly).
             int near = _grid.QueryNearest(ppos, CombatMath.AimAssistRange, CombatLayers.Enemy);
