@@ -58,6 +58,32 @@ namespace ProjectFrontier.TouchInput.Tests
         }
 
         [Test]
+        public void EnergyBarSafeArea_FitterIsOnChildNotCanvas_AndMovesAnchorsInward()
+        {
+            var canvasGo = new GameObject("Canvas", typeof(RectTransform), typeof(Canvas));
+            try
+            {
+                RectTransform safe = SafeAreaFitter.CreateChild(canvasGo.transform, "EnergySafeArea");
+                Assert.AreSame(canvasGo.transform, safe.parent, "safe area must be a child of the canvas");
+                Assert.IsNull(canvasGo.GetComponent<SafeAreaFitter>(), "fitter must not sit on the Canvas object");
+                var fitter = safe.GetComponent<SafeAreaFitter>();
+                Assert.IsNotNull(fitter);
+
+                fitter.Apply(new Rect(40, 0, 880, 500), 960, 540);
+                Assert.AreEqual(40f / 960f, safe.anchorMin.x, Eps);
+                Assert.AreEqual(920f / 960f, safe.anchorMax.x, Eps);
+                Assert.AreEqual(0f, safe.anchorMin.y, Eps);
+                Assert.AreEqual(500f / 540f, safe.anchorMax.y, Eps);
+                Assert.AreEqual(Vector2.zero, safe.offsetMin);
+                Assert.AreEqual(Vector2.zero, safe.offsetMax);
+            }
+            finally
+            {
+                Object.DestroyImmediate(canvasGo);
+            }
+        }
+
+        [Test]
         public void FloatingRing_FollowsThumb_InsideZone()
         {
             Vector2 zone = new Vector2(512, 432);

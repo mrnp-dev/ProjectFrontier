@@ -42,6 +42,23 @@ namespace ProjectFrontier.TouchInput
             Apply(safe, w, h);
         }
 
+        /// <summary>
+        /// Creates a full-stretch child under <paramref name="parent"/> and puts a SafeAreaFitter on it (#95). Use a child
+        /// rather than the Canvas object: the Canvas drives its own RectTransform, so a fitter there cannot move anchors.
+        /// </summary>
+        public static RectTransform CreateChild(Transform parent, string name)
+        {
+            var go = new GameObject(name, typeof(RectTransform));
+            go.transform.SetParent(parent, false);
+            var rt = (RectTransform)go.transform;
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+            go.AddComponent<SafeAreaFitter>();
+            return rt;
+        }
+
         /// <summary>Applies an explicit safe area (used by Refresh and by tests).</summary>
         public void Apply(Rect safeArea, int screenWidth, int screenHeight)
         {
