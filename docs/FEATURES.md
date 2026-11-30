@@ -14,7 +14,7 @@ Cozy, low-pressure, Stardew-inspired, online-only with AI villagers, for low-end
 | Regular market (crops, everyday goods) | HAVE | - | - | |
 | Black market (buys dungeon/adventure loot) | NEW | 4 | S-M | Plain shop; no crime/reputation system for now |
 | Blacksmith Bram: craft gear from ore, monster parts, relics | EXT | 2 | M | Already upgrades gear |
-| Blacksmith repair (tools and gear) | NEW | 2 | M | Tools repairable; weapon repair open |
+| Blacksmith repair (tools and gear) | NEW | 2 | M | Tools at 0 stop working until repaired; repair cost scales with tier and wear |
 | Build homes/structures (barn etc.) | NEW | 5 | M-L | NPCs take build and chore jobs for pay; money sink |
 | Adventure/guild quests pay money | EXT | 4 | S | Guild exists (#20); new targets |
 
@@ -28,7 +28,7 @@ Cozy, low-pressure, Stardew-inspired, online-only with AI villagers, for low-end
 | Skill buttons (max 4) shown only for equipped weapon's skills | NEW | 3 | M | |
 | Weapon tiers common to legendary; common 1 skill, legendary 3 | NEW | 3 | L | |
 | Weapon types: sword, bow, one magic first; dagger, crossbow later | NEW | 3 | L | |
-| Durability on weapons, armor, tools | NEW | 2 | M | Tools: reduced durability, repair at blacksmith. Weapons break for good (owner confirmed) |
+| Durability on weapons, armor, tools | NEW | 2 | M | Tools: stop working at 0 until repaired at blacksmith. Weapons and armor break for good at 0 (owner decision) |
 | Armor in leather, metal, cloth; each boosts different stats (durability, attack, magic/skill output) | NEW | 2 | M | Exact numbers later |
 | Equipment drops, duplicates common | NEW | 2-4 | S | |
 Save rule: new state as optional fields, no version bump, old saves load with defaults.
