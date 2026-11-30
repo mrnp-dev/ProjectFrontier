@@ -20,7 +20,7 @@ The vertical slice compresses the full game fantasy into four walkable, intercon
 1. **Homestead / Farmstead (West):** Small tillable crop plot, storage/crafting bench, and pet pen.
 2. **Oakhaven Village Square (Center):** Central hearth brazier, four timber cottages, Bram's Forge, Mira's Tavern, and Pip's Herb Stall. *(Implemented: hearth square ringed by Mira's Tavern (NW), the Guild Hall (NE, standing in for the North/East hall until that zone exists), Bram's Forge (SW), and Pip's cottage + herb stall (SE); Lyra holds the square.)*
 3. **Adventurers Guild Hall (North/East):** Quest board, rank ledger, and Captain Aldric's briefing desk.
-4. **Frontier Ruins Entrance (East/South):** Portal into **1 Dungeon Biome (3 procedural floors + 1 mini-boss)**.
+4. **Frontier Ruins Entrance (East/South):** Portal into **1 Dungeon Biome (3 procedural floors + 1 mini-boss)**. *(Implemented in #21: a mossy stone gate at the east end of the village road leads to the Frontier Ruins: three seeded floors per day (BSP rooms + drunkard-walk passages + flood-fill check), stairs down on floors 1-2, and on floor 3 the Sunken Hall arena of the Mossback Warden. A waystone home stands at every arrival point; leaving for any reason, including a knockout or nightfall, keeps all progress. Combat and loot arrive with #22.)*
 
 ---
 

@@ -24,9 +24,47 @@ namespace ProjectFrontier
         public Vector2 clampMax = new Vector2(4.2f, 2.2f);
 
         private float _panTime;
+        private bool _hasBoundsOverride;
+        private Vector2 _overrideMin, _overrideMax;
+
+        public static FrontierCameraRig Instance { get; private set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics() => Instance = null;
+
+        private void OnDestroy()
+        {
+            if (Instance == this) Instance = null;
+        }
+
+        /// <summary>Gameplay follow bounds for another zone (#21: a ruins floor). Cleared with <see cref="ClearBoundsOverride"/>.</summary>
+        public void SetBoundsOverride(Vector2 min, Vector2 max)
+        {
+            _hasBoundsOverride = true;
+            _overrideMin = min;
+            _overrideMax = max;
+        }
+
+        public void ClearBoundsOverride() => _hasBoundsOverride = false;
+
+        /// <summary>Jumps the camera to the player with no smoothing or damping (after a teleport).</summary>
+        public void SnapToTarget()
+        {
+            if (cameraAnchor == null || playerTarget == null) return;
+            cameraAnchor.position = ClampedTarget(playerTarget.position);
+            if (virtualCamera != null) virtualCamera.PreviousStateIsValid = false;
+        }
+
+        private Vector3 ClampedTarget(Vector3 p)
+        {
+            Vector2 min = _hasBoundsOverride ? _overrideMin : clampMin;
+            Vector2 max = _hasBoundsOverride ? _overrideMax : clampMax;
+            return new Vector3(Mathf.Clamp(p.x, min.x, max.x), Mathf.Clamp(p.y, min.y, max.y), 0f);
+        }
 
         private void Awake()
         {
+            Instance = this;
             if (cameraAnchor == null)
             {
                 var anchorGo = new GameObject("CameraTargetAnchor");
@@ -53,10 +91,7 @@ namespace ProjectFrontier
             }
             else if (playerTarget != null)
             {
-                Vector3 p = playerTarget.position;
-                float cx = Mathf.Clamp(p.x, clampMin.x, clampMax.x);
-                float cy = Mathf.Clamp(p.y, clampMin.y, clampMax.y);
-                cameraAnchor.position = Vector3.Lerp(cameraAnchor.position, new Vector3(cx, cy, 0f), 1f - Mathf.Exp(-10f * Time.deltaTime));
+                cameraAnchor.position = Vector3.Lerp(cameraAnchor.position, ClampedTarget(playerTarget.position), 1f - Mathf.Exp(-10f * Time.deltaTime));
             }
         }
     }
