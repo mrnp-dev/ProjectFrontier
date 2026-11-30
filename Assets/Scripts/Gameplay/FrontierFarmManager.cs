@@ -47,6 +47,8 @@ namespace ProjectFrontier
 
         public ChunkedFarmGrid Grid { get; private set; }
         public InventoryState Inventory { get; private set; }
+        /// <summary>The player's companion (#23); saved in the same farm slot as the inventory.</summary>
+        public PetState Pet { get; private set; }
         public string LastSaveStatus => _cloud != null ? _cloud.LastStatus : "Local cache";
         /// <summary>True when farm/inventory changed since the last local save.</summary>
         public bool HasUnsavedChanges => _dirty;
@@ -63,6 +65,8 @@ namespace ProjectFrontier
         public event Action<ItemDef> PotionUsed;
         /// <summary>Bram forged a new gear tier (#22).</summary>
         public event Action<GearTierDef> GearForged;
+        /// <summary>A pet was tamed, fed, upgraded or changed follow mode (#23).</summary>
+        public event Action PetChanged;
 
         private SpriteRenderer[] _soilRenderers;
         private SpriteRenderer[] _cropRenderers;
@@ -93,12 +97,14 @@ namespace ProjectFrontier
             EnsureSprites();
             Grid = new ChunkedFarmGrid(Mathf.Max(1, chunksX), Mathf.Max(1, chunksY));
             Inventory = new InventoryState(seedStarterKit: true);
+            Pet = new PetState();
 
             _localPath = Path.Combine(Application.persistentDataPath, LocalFileName);
             FarmSaveData local = ReadLocal();
             if (local != null)
             {
                 Inventory.LoadFrom(local.inventory);
+                Pet.LoadFrom(local.pet);
                 Grid.LoadFromSaveData(local.plots);
                 _localSavedAt = local.savedAtUnixMs;
                 _cloudBaselineAt = Math.Max(0L, local.cloudBaselineAt);   // v1 saves: 0 = never synced (#33)
@@ -107,6 +113,8 @@ namespace ProjectFrontier
 
             Grid.PlotChanged += HandlePlotChanged;
             Inventory.Changed += HandleInventoryChanged;
+            Pet.Changed += HandlePetChanged;
+            Pet.CatchUpDays(CurrentDay);
 
             BindOrCreatePlotVisuals();
             // Evaluate offline timestamp-delta catch-up once on load (zero per-frame cost).
@@ -125,6 +133,7 @@ namespace ProjectFrontier
                 _dayCycle.PhaseChanged += HandlePhaseChanged;
                 // Re-sync against synced day count in case DayClock synced after Awake.
                 if (Grid.CatchUpAll(CurrentDay, NowUnixMs) > 0) _dirty = true;
+                Pet.CatchUpDays(CurrentDay);
             }
             await _cloud.ReconcileAsync();   // retried from Update until a read succeeds (#48)
         }
@@ -134,6 +143,7 @@ namespace ProjectFrontier
             if (Instance != this) return;
             if (Grid != null) Grid.PlotChanged -= HandlePlotChanged;
             if (Inventory != null) Inventory.Changed -= HandleInventoryChanged;
+            if (Pet != null) Pet.Changed -= HandlePetChanged;
             if (_dayCycle != null)
             {
                 _dayCycle.DayAdvanced -= HandleDayAdvanced;
@@ -400,6 +410,91 @@ namespace ProjectFrontier
             return true;
         }
 
+        // ------------------------------------------------------------------ Pets (#23)
+
+        public bool TamePet(string speciesId, out string message)
+        {
+            message = string.Empty;
+            if (Pet == null || Inventory == null) return false;
+            RelationshipState pip = GetPipStanding();
+            if (!Pet.TryTame(speciesId, Inventory, pip, CurrentDay, out int cost))
+            {
+                Pet.CanTame(speciesId, Inventory, pip, out _, out string missing);
+                message = missing switch
+                {
+                    "PIP WON'T HELP" => "PIP: \"I DON'T TRUST YOU WITH A BEAST.\"",
+                    "NEED CROPS" => "PIP: \"BRING THE CROPS IT LIKES FIRST.\"",
+                    "NEED GOLD" => "NOT ENOUGH GOLD",
+                    "ALREADY HAVE A PET" => "YOU ALREADY HAVE A COMPANION",
+                    _ => "CAN'T TAME THAT"
+                };
+                StatusFeedback?.Invoke(message);
+                return false;
+            }
+            SynthAudioManager.Instance?.PlayMilestone();
+            message = $"{Pet.Species.DisplayName.ToUpperInvariant()} JOINED YOU! (-{cost}G) IT LIVES IN YOUR HOMESTEAD PEN";
+            SaveNow(forceCloud: true);
+            StatusFeedback?.Invoke(message);
+            return true;
+        }
+
+        public bool FeedPet(string herbId, out string message)
+        {
+            message = string.Empty;
+            if (Pet == null || !Pet.HasPet) return false;
+            bool wasHungry = Pet.IsHungry;
+            if (!Pet.TryFeed(herbId, Inventory, CurrentDay, out int bond))
+            {
+                message = Pet.Fullness >= PetState.MaxFullness ? "TOO FULL TO EAT" : "NO HERBS TO GIVE";
+                StatusFeedback?.Invoke(message);
+                return false;
+            }
+            SynthAudioManager.Instance?.PlayUiClick();
+            string name = Pet.Species.DisplayName.ToUpperInvariant();
+            message = bond > 0 ? $"{name} MUNCHES HAPPILY (+{bond} BOND)" : $"{name} MUNCHES HAPPILY";
+            if (wasHungry && !Pet.IsHungry) message += " · READY TO ROAM";
+            StatusFeedback?.Invoke(message);
+            return true;
+        }
+
+        public bool UpgradePet(out string message)
+        {
+            message = string.Empty;
+            if (Pet == null || !Pet.HasPet) return false;
+            if (!Pet.TryUpgrade(Inventory, out PetUpgradeDef up))
+            {
+                Pet.CanUpgrade(Inventory, out _, out string missing);
+                message = missing == "MAXED" ? "BEST GEAR ALREADY" : missing == "NEED GOLD" ? "NOT ENOUGH GOLD"
+                    : missing != null && missing.StartsWith("NEED BOND") ? "SPEND MORE TIME TOGETHER FIRST" : "NEED MORE RUINS LOOT";
+                StatusFeedback?.Invoke(message);
+                return false;
+            }
+            SynthAudioManager.Instance?.PlayMilestone();
+            message = $"{Pet.Species.DisplayName.ToUpperInvariant()} GOT A {up.DisplayName.ToUpperInvariant()}!";
+            SaveNow(forceCloud: true);
+            StatusFeedback?.Invoke(message);
+            return true;
+        }
+
+        public void SetPetFollowing(bool following)
+        {
+            if (Pet == null || !Pet.HasPet) return;
+            Pet.SetFollowing(following);
+            StatusFeedback?.Invoke(following ? $"{Pet.Species.DisplayName.ToUpperInvariant()} WILL FOLLOW YOU" : $"{Pet.Species.DisplayName.ToUpperInvariant()} STAYS IN THE PEN");
+        }
+
+        /// <summary>The pet dug something up on the overworld (gathering assist).</summary>
+        public void AddPetFind(PetFind find)
+        {
+            if (Inventory == null || string.IsNullOrEmpty(find.ItemId) || find.Count <= 0) return;
+            Inventory.AddItem(find.ItemId, find.Count);
+            ItemDef def = ItemCatalog.GetItem(find.ItemId);
+            string msg = $"{(Pet != null && Pet.HasPet ? Pet.Species.DisplayName.ToUpperInvariant() : "PET")} DUG UP {find.Count}x {(def != null ? def.DisplayName.ToUpperInvariant() : find.ItemId)}";
+            if (PlayerController2D.Instance != null)
+                FeelManager.Instance?.PlayPickupFeedback(PlayerController2D.Instance.transform.position + Vector3.up * 0.5f, msg);
+            StatusFeedback?.Invoke(msg);
+        }
+
         /// <summary>Bram buys ruins loot (ore, parts, relics) at its sell price.</summary>
         public bool SellLootToBram(string itemId, int quantity, out string message)
         {
@@ -496,6 +591,7 @@ namespace ProjectFrontier
         {
             if (Grid == null) return;
             int changed = Grid.CatchUpAll(newDay, NowUnixMs);
+            if (Pet != null && Pet.CatchUpDays(newDay) > 0) changed++;
             if (changed > 0)
             {
                 _dirty = true;
@@ -520,6 +616,12 @@ namespace ProjectFrontier
         }
 
         private void HandleInventoryChanged() => _dirty = true;
+
+        private void HandlePetChanged()
+        {
+            _dirty = true;
+            PetChanged?.Invoke();
+        }
 
         private void EnsureSprites()
         {
@@ -697,7 +799,8 @@ namespace ProjectFrontier
                 savedAtUnixMs = savedAt,
                 cloudBaselineAt = _cloudBaselineAt,
                 lastDay = CurrentDay,
-                inventory = Inventory.ToSaveData()
+                inventory = Inventory.ToSaveData(),
+                pet = Pet.ToSaveData()
             };
             Grid.WriteToSaveData(snapshot.plots);
             return snapshot;
@@ -743,6 +846,8 @@ namespace ProjectFrontier
         private void AdoptCloud(FarmSaveData cloud)
         {
             Inventory.LoadFrom(cloud.inventory);
+            Pet.LoadFrom(cloud.pet);
+            Pet.CatchUpDays(CurrentDay);
             Grid.LoadFromSaveData(cloud.plots);
             Grid.CatchUpAll(CurrentDay, NowUnixMs);
             RefreshAllPlotVisuals();

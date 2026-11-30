@@ -14,7 +14,9 @@ namespace ProjectFrontier
         Craft = 1,
         PipShop = 2,
         /// <summary>Bram's forge (#22): gear upgrades from ruins loot, and he buys loot. Opened at the anvil.</summary>
-        Forge = 3
+        Forge = 3,
+        /// <summary>The homestead pet pen (#23): feed, follow/stay, upgrades. Opened at the pen.</summary>
+        PetPen = 4
     }
 
     /// <summary>
@@ -81,6 +83,7 @@ namespace ProjectFrontier
             {
                 FrontierFarmManager.Instance.Inventory.Changed += HandleInventoryChanged;
                 FrontierFarmManager.Instance.StatusFeedback += ShowFeedbackToast;
+                FrontierFarmManager.Instance.PetChanged += HandleInventoryChanged;
             }
             if (modalRoot != null) modalRoot.SetActive(false);
             IsOpen = false;
@@ -95,6 +98,7 @@ namespace ProjectFrontier
                 if (FrontierFarmManager.Instance.Inventory != null)
                     FrontierFarmManager.Instance.Inventory.Changed -= HandleInventoryChanged;
                 FrontierFarmManager.Instance.StatusFeedback -= ShowFeedbackToast;
+                FrontierFarmManager.Instance.PetChanged -= HandleInventoryChanged;
             }
             Instance = null;
         }
@@ -259,6 +263,7 @@ namespace ProjectFrontier
                     FarmModalTab.Craft => "CRAFTING BENCH · POTIONS & SALVES",
                     FarmModalTab.PipShop => "PIP'S HERB STALL · SEEDS & RECIPES",
                     FarmModalTab.Forge => "BRAM'S FORGE · BLADES & ARMOUR",
+                    FarmModalTab.PetPen => "HOMESTEAD PEN · YOUR COMPANION",
                     _ => "HOMESTEAD SATCHEL · SEEDS, HERBS & POTIONS"
                 };
             }
@@ -273,6 +278,10 @@ namespace ProjectFrontier
                 else if (ActiveTab == FarmModalTab.Forge)
                 {
                     modalStandingText.text = "BRAM: " + ItemCatalog.GetStandingPriceNote(mgr.GetBramStanding()) + " · BRING RUINS LOOT";
+                }
+                else if (ActiveTab == FarmModalTab.PetPen)
+                {
+                    modalStandingText.text = PetStatusLine(mgr.Pet);
                 }
                 else if (ActiveTab == FarmModalTab.Craft)
                 {
@@ -305,6 +314,9 @@ namespace ProjectFrontier
                     break;
                 case FarmModalTab.Forge:
                     BuildForgeRows(mgr, inv);
+                    break;
+                case FarmModalTab.PetPen:
+                    BuildPetPenRows(mgr, inv);
                     break;
             }
         }
@@ -420,7 +432,10 @@ namespace ProjectFrontier
                     () => { mgr.BuyRecipeFromPip(rid, out string msg); ShowFeedbackToast(msg); });
             }
 
-            // 3. Sell Harvested Herbs
+            // 3. Tame a companion (#23)
+            BuildTameRows(mgr, inv, standing);
+
+            // 4. Sell Harvested Herbs
             for (int i = 0; i < ItemCatalog.AllItems.Length; i++)
             {
                 ItemDef item = ItemCatalog.AllItems[i];
@@ -485,6 +500,98 @@ namespace ProjectFrontier
                 $"{cost}G + {mats}", can ? $"FORGE {cost}G" : missing, can,
                 can ? FrontierPalette.EmberOrange : FrontierPalette.ForgeSoot,
                 () => { mgr.ForgeUpgrade(slot, out string msg); ShowFeedbackToast(msg); });
+        }
+
+        // ------------------------------------------------------------------ Pets (#23)
+
+        private void BuildTameRows(FrontierFarmManager mgr, InventoryState inv, RelationshipState pip)
+        {
+            PetState pet = mgr.Pet;
+            if (pet == null || pet.HasPet) return;
+            if (!PetCatalog.PipWillTame(pip))
+            {
+                AddInfoRow("Pip won't trust you with a beast while you're at odds.");
+                return;
+            }
+            for (int i = 0; i < PetCatalog.AllSpecies.Length; i++)
+            {
+                PetSpeciesDef sp = PetCatalog.AllSpecies[i];
+                bool can = pet.CanTame(sp.Id, inv, pip, out int cost, out string missing);
+                string role = sp.Role == PetRole.Guardian ? "GUARDIAN" : "FORAGER";
+                string id = sp.Id;
+                AddActionRow($"TAME {sp.DisplayName.ToUpperInvariant()} ({role})",
+                    $"{cost}G + {FormatMaterials(sp.TameItems, inv)}  |  {sp.Description}",
+                    can ? $"TAME {cost}G" : missing, can,
+                    can ? FrontierPalette.MeadowMoss : FrontierPalette.ForgeSoot,
+                    () => { mgr.TamePet(id, out string msg); ShowFeedbackToast(msg); });
+            }
+        }
+
+        private void BuildPetPenRows(FrontierFarmManager mgr, InventoryState inv)
+        {
+            PetState pet = mgr.Pet;
+            if (pet == null || !pet.HasPet)
+            {
+                AddInfoRow("The pen is empty. Pip, at the herb stall in the SE square, can help you tame a companion.");
+                return;
+            }
+
+            string favorite = pet.Species.FavoriteHerbId;
+            for (int i = 0; i < ItemCatalog.AllItems.Length; i++)
+            {
+                ItemDef item = ItemCatalog.AllItems[i];
+                int food = PetCatalog.FoodValue(item.Id);
+                if (food <= 0) continue;
+                int owned = inv.GetCount(item.Id);
+                bool can = pet.CanFeed(item.Id, inv);
+                string id = item.Id;
+                string fav = item.Id == favorite ? " · FAVOURITE" : string.Empty;
+                AddActionRow($"FEED {item.DisplayName.ToUpperInvariant()} (HAVE {owned})", $"+{food} FULLNESS{fav}",
+                    can ? "FEED" : owned <= 0 ? "NO HERBS" : "FULL", can,
+                    can ? FrontierPalette.HerbOlive : FrontierPalette.ForgeSoot,
+                    () => { mgr.FeedPet(id, out string msg); ShowFeedbackToast(msg); });
+            }
+
+            bool following = pet.Following;
+            AddActionRow(following ? "FOLLOWING YOU" : "STAYING IN THE PEN",
+                following ? "Joins you in the village and the ruins (when fed)." : "Rests here until you call it.",
+                following ? "STAY" : "FOLLOW", true, FrontierPalette.ElderIndigo,
+                () => mgr.SetPetFollowing(!following));
+
+            PetUpgradeDef current = PetCatalog.GetUpgrade(pet.UpgradeTier);
+            PetUpgradeDef next = PetCatalog.NextUpgrade(pet.UpgradeTier);
+            if (next == null)
+            {
+                AddActionRow(current.DisplayName.ToUpperInvariant(), current.Description, "BEST GEAR", false, FrontierPalette.SlatePanel, null);
+            }
+            else
+            {
+                bool can = pet.CanUpgrade(inv, out int cost, out string missing);
+                AddActionRow($"{current.DisplayName.ToUpperInvariant()} > {next.DisplayName.ToUpperInvariant()} (+{next.DamageBonus} DMG, +{next.HpBonus} HP)",
+                    $"{cost}G + {FormatMaterials(next.Materials, inv)} · BOND LV{next.Tier}",
+                    can ? $"UPGRADE {cost}G" : missing, can,
+                    can ? FrontierPalette.EmberOrange : FrontierPalette.ForgeSoot,
+                    () => { mgr.UpgradePet(out string msg); ShowFeedbackToast(msg); });
+            }
+        }
+
+        private static string PetStatusLine(PetState pet)
+        {
+            if (pet == null || !pet.HasPet) return "NO COMPANION YET";
+            string mood = pet.IsHungry ? "HUNGRY · NAPPING IN THE PEN" : pet.Following ? "OUT WITH YOU" : "RESTING";
+            return $"{pet.Species.DisplayName.ToUpperInvariant()} · FULL {pet.Fullness}% · BOND {pet.Bond} (LV{pet.Level}) · {mood}";
+        }
+
+        private static string FormatMaterials(RecipeIngredient[] mats, InventoryState inv)
+        {
+            string s = string.Empty;
+            for (int i = 0; i < mats.Length; i++)
+            {
+                ItemDef def = ItemCatalog.GetItem(mats[i].ItemId);
+                string part = $"{mats[i].Count}x {(def != null ? def.DisplayName : mats[i].ItemId)} ({inv.GetCount(mats[i].ItemId)})";
+                s = s.Length == 0 ? part : s + ", " + part;
+            }
+            return s;
         }
 
         private static string FormatIngredients(RecipeDef recipe, InventoryState inv)

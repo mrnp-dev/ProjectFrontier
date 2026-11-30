@@ -106,6 +106,8 @@ namespace ProjectFrontier.Farm
         public int lastDay;
         public InventorySaveData inventory = new InventorySaveData();
         public List<PlotSaveEntry> plots = new List<PlotSaveEntry>();
+        /// <summary>The companion (#23). Saves from before #23 load with an empty species: no pet yet.</summary>
+        public PetSaveData pet = new PetSaveData();
     }
 
     public readonly struct ChunkKey : IEquatable<ChunkKey>

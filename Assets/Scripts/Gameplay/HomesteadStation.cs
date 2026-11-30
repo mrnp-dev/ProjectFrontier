@@ -17,7 +17,9 @@ namespace ProjectFrontier
         /// <summary>Waystone back to Oakhaven; on floor 3 also the way out after the mini-boss (#21).</summary>
         DungeonExit = 7,
         /// <summary>Bram's anvil: forge upgrades and loot sales (#22).</summary>
-        Forge = 8
+        Forge = 8,
+        /// <summary>The homestead pet pen: feed and look after your companion (#23).</summary>
+        PetPen = 9
     }
 
     /// <summary>
@@ -88,6 +90,7 @@ namespace ProjectFrontier
             HomesteadStationKind.DungeonStairs => "DESCEND",
             HomesteadStationKind.DungeonExit => "LEAVE",
             HomesteadStationKind.Forge => "FORGE",
+            HomesteadStationKind.PetPen => "PEN",
             _ => "USE"
         };
 
@@ -102,6 +105,7 @@ namespace ProjectFrontier
             HomesteadStationKind.DungeonStairs => FrontierPalette.VeteranMoss,
             HomesteadStationKind.DungeonExit => FrontierPalette.FrontierTeal,
             HomesteadStationKind.Forge => FrontierPalette.EmberOrange,
+            HomesteadStationKind.PetPen => FrontierPalette.HerbOlive,
             _ => FrontierPalette.FrontierTeal
         };
     }
