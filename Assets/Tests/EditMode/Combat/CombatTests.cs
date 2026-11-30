@@ -265,14 +265,18 @@ namespace ProjectFrontier.Combat.Tests
         {
             var b = new EnemyBrain();
             b.Reset(EnemyRoster.RubbleBeetle);
-            Assert.That(() =>
+            System.Action action = () =>
             {
                 for (int i = 0; i < 300; i++)
                 {
                     b.Think(new EnemySenses(i % 3 != 0, i % 9, i % 4));
                     b.Tick(0.05f);
                 }
-            }, Is.Not.AllocatingGCMemory());
+            };
+            // Warm up outside the measured region: one-time static init (EnemyBrain Candidates) and JIT.
+            action();
+            action();
+            Assert.That(() => action(), Is.Not.AllocatingGCMemory());
         }
 
         [Test]
@@ -435,10 +439,14 @@ namespace ProjectFrontier.Combat.Tests
             Assert.LessOrEqual(LootTables.MossbackWarden.Roll(new DungeonRng(3), tiny), 1);
             var buf = new LootDrop[8];
             var rng = new DungeonRng(9);
-            Assert.That(() =>
+            System.Action action = () =>
             {
                 for (int i = 0; i < 100; i++) LootTables.Chest.Roll(rng, buf);
-            }, Is.Not.AllocatingGCMemory());
+            };
+            // Warm up outside the measured region (JIT and one-time init).
+            action();
+            action();
+            Assert.That(() => action(), Is.Not.AllocatingGCMemory());
         }
 
         [Test]
@@ -517,9 +525,9 @@ namespace ProjectFrontier.Combat.Tests
         [Test]
         public void GearTiers_SurviveSave_AndOldSavesStartAtTierZero()
         {
-            var inv = RichWith((ItemCatalog.OreRuinIron, 4), (ItemCatalog.PartBeetleShell, 3));
-            inv.TryForge(GearSlot.Weapon, RelationshipState.Neutral, out _, out _);
-            inv.TryForge(GearSlot.Armor, RelationshipState.Neutral, out _, out _);
+            var inv = RichWith((ItemCatalog.OreRuinIron, 5), (ItemCatalog.PartBeetleShell, 3));
+            Assert.IsTrue(inv.TryForge(GearSlot.Weapon, RelationshipState.Neutral, out _, out _));
+            Assert.IsTrue(inv.TryForge(GearSlot.Armor, RelationshipState.Neutral, out _, out _));
             InventorySaveData data = inv.ToSaveData();
             string json = JsonUtility.ToJson(data);
 
