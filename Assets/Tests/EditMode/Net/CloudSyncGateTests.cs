@@ -598,5 +598,77 @@ namespace ProjectFrontier.Net.Tests
             Assert.AreEqual("progress", h.Adopted?.tag);
             CollectionAssert.IsEmpty(h.Writes);
         }
+
+        // ------------------------------------------------------------------ #63: no push under a failed local write
+
+        private (Harness h, CloudSyncGate<Snap> gate) PendingAfterFailedCloudPush()
+        {
+            var h = new Harness { SignedIn = true, Cloud = new Snap { savedAt = 100, tag = "cloud" } };
+            var gate = h.Build(startupLocalSavedAt: 100, baseline: 100);
+            gate.ReconcileAsync().GetAwaiter().GetResult();          // in sync
+            h.SaveSucceeds = false;
+            h.LocalSave(gate, 200, "played", force: true);           // cloud push fails -> stays pending
+            Assert.IsTrue(gate.HasPendingWrite);
+            Assert.AreEqual(1, gate.WriteAttempts);
+            h.SaveSucceeds = true;
+            return (h, gate);
+        }
+
+        [Test]
+        public void FailedLocalWrite_TimerPath_DoesNotPush_UntilALocalWriteSucceeds()
+        {
+            var (h, gate) = PendingAfterFailedCloudPush();
+
+            gate.LocalWriteFailed = true;                            // the owner's local write failed (#60)
+            h.Now = 100;
+            gate.Tick();
+            h.Now = 500;
+            gate.Tick();
+            Assert.AreEqual(1, gate.WriteAttempts, "the timer must not push under a failed local write");
+            CollectionAssert.IsEmpty(h.Writes);
+            Assert.IsTrue(gate.HasPendingWrite, "the write stays owed");
+
+            gate.LocalWriteFailed = false;                           // a later local write succeeded
+            h.Now = 1000;
+            gate.Tick();
+            Assert.AreEqual(2, gate.WriteAttempts);
+            Assert.AreEqual(1, h.Writes.Count);
+            Assert.IsFalse(gate.HasPendingWrite);
+        }
+
+        [Test]
+        public void FailedLocalWrite_RequestWrite_DoesNotPush()
+        {
+            var h = new Harness { SignedIn = true, Cloud = new Snap { savedAt = 100, tag = "cloud" } };
+            var gate = h.Build(startupLocalSavedAt: 100, baseline: 100);
+            gate.ReconcileAsync().GetAwaiter().GetResult();
+            gate.LocalWriteFailed = true;
+
+            gate.RequestWrite(true);
+
+            Assert.AreEqual(0, gate.WriteAttempts);
+            Assert.IsTrue(gate.HasPendingWrite);
+        }
+
+        [Test]
+        public void FailedLocalWrite_ReconcilePush_WaitsForALocalWrite()
+        {
+            var h = new Harness { SignedIn = false, Cloud = new Snap { savedAt = 50, tag = "old-cloud" } };
+            var gate = h.Build(startupLocalSavedAt: 100, baseline: 50);
+            gate.ReconcileRetrySeconds = 10;
+            gate.ReconcileAsync().GetAwaiter().GetResult();
+            h.LocalSave(gate, 300, "played", force: false);
+            gate.LocalWriteFailed = true;
+            h.SignedIn = true;
+            h.Now = 10;
+            gate.Tick();                                             // reconcile decides PushLocal, but the push is held
+
+            Assert.IsTrue(gate.IsReconciled);
+            Assert.AreEqual(0, gate.WriteAttempts);
+            gate.LocalWriteFailed = false;
+            h.Now = 50;
+            gate.Tick();
+            Assert.AreEqual(1, h.Writes.Count);
+        }
     }
 }
