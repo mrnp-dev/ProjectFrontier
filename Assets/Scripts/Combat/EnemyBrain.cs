@@ -132,8 +132,12 @@ namespace ProjectFrontier.Combat
         public EnemyAction Action { get; private set; }
         public float StateTime { get; private set; }
         public int Hp { get; private set; }
+        /// <summary>Floor-scaled max HP for this spawn (see <see cref="FloorScaling"/>).</summary>
+        public int MaxHp { get; private set; }
+        /// <summary>Floor-scaled damage for this spawn; 0 means the enemy deals no damage.</summary>
+        public int Damage { get; private set; }
         public bool IsDead => Hp <= 0;
-        public float HpFraction => Def != null ? (float)Hp / Def.MaxHp : 0f;
+        public float HpFraction => Def != null ? (float)Hp / MaxHp : 0f;
         public bool AttackReady => _cooldown <= 0f;
         public bool IsCommitted => Action == EnemyAction.Windup || Action == EnemyAction.Strike || Action == EnemyAction.Recover || Action == EnemyAction.Stagger;
         /// <summary>0..1 through the wind-up (drives the telegraph flash).</summary>
@@ -141,10 +145,12 @@ namespace ProjectFrontier.Combat
 
         private float _cooldown;
 
-        public void Reset(EnemyDef def)
+        public void Reset(EnemyDef def, float hpMultiplier = 1f, float damageMultiplier = 1f)
         {
             Def = def ?? throw new ArgumentNullException(nameof(def));
-            Hp = def.MaxHp;
+            MaxHp = FloorScaling.Scale(def.MaxHp, hpMultiplier);
+            Damage = def.Damage == 0 ? 0 : FloorScaling.Scale(def.Damage, damageMultiplier);
+            Hp = MaxHp;
             Action = EnemyAction.Idle;
             StateTime = 0f;
             _cooldown = 0.6f;   // a beat before the first attack
