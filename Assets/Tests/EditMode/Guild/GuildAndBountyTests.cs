@@ -137,6 +137,27 @@ namespace ProjectFrontier.Guild.Tests
         }
 
         [Test]
+        public void BountyFlavorService_ZeroReportedPromptTokens_RecordsEstimate()
+        {
+            BountyDef def = GuildCatalog.GetBounty(GuildCatalog.BountyMoonmintSupplies);
+            var usage = new LlmUsageStats();
+            int estimate = -1;
+            var zero = new FakeOnlineProvider((req, ct) =>
+            {
+                estimate = req.EstimatedInputTokens;
+                return Task.FromResult(new LlmCompletion
+                {
+                    Text = "{\"flavor\":\"Fog rolled down the ridge before dawn.\"}", PromptTokens = 0, CompletionTokens = 20
+                });
+            });
+            new BountyFlavorService(zero, () => true, 2f, usage).GenerateFlavorAsync(def, 2, GuildRank.Bronze).GetAwaiter().GetResult();
+            var f = usage.GetFeature(BountyFlavorService.FeatureTag);
+            Assert.IsNotNull(f);
+            Assert.AreEqual((long)estimate, f.PromptTokens, "a reported 0 must fall back to the request estimate");
+            Assert.AreEqual(0, f.Failures);
+        }
+
+        [Test]
         public void BountyFlavorService_CountsTokensInSessionUsage()
         {
             BountyDef def = GuildCatalog.GetBounty(GuildCatalog.BountyMoonmintSupplies);
