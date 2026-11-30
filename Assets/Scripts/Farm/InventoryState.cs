@@ -29,6 +29,8 @@ namespace ProjectFrontier.Farm
         public int weaponTier;
         public int armorTier;
         public string selectedSeedId;
+        /// <summary>Toolbar selection + 1 (#96). Optional: missing in older saves = 0 = nothing selected. No version bump.</summary>
+        public int selectedToolSlot;
         public List<ItemStackData> items = new List<ItemStackData>();
         public List<string> unlockedRecipes = new List<string>();
         public List<ActiveBuffData> activeBuffs = new List<ActiveBuffData>();
@@ -57,6 +59,7 @@ namespace ProjectFrontier.Farm
         public IReadOnlyList<ActiveBuffData> ActiveBuffs => _activeBuffs;
 
         public event Action Changed;
+        public ToolbarState Toolbar { get; } = new ToolbarState();
 
         public InventoryState(bool seedStarterKit = true)
         {
@@ -371,7 +374,8 @@ namespace ProjectFrontier.Farm
                 gold = Gold,
                 weaponTier = WeaponTier,
                 armorTier = ArmorTier,
-                selectedSeedId = SelectedSeedId
+                selectedSeedId = SelectedSeedId,
+                selectedToolSlot = Toolbar.ToSaved()
             };
             for (int i = 0; i < ItemCatalog.AllItems.Length; i++)
             {
@@ -419,6 +423,7 @@ namespace ProjectFrontier.Farm
             SelectedSeedId = ItemCatalog.GetCropForSeed(data.selectedSeedId) != null
                 ? data.selectedSeedId
                 : ItemCatalog.SeedMoonmint;
+            Toolbar.LoadSaved(data.selectedToolSlot);
 
             if (data.items != null)
             {

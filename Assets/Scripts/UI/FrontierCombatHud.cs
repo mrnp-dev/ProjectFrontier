@@ -144,6 +144,7 @@ namespace ProjectFrontier
             if (_hpRoot.activeSelf != visible) _hpRoot.SetActive(visible);
             if (!visible) SetBoss(false, null, 0f);
             MoveInteract(visible);
+            ToolbarHud.SetCombatVisible(visible);
         }
 
         /// <summary>While combat shows, park the TALK button in its own slot so it cannot cover Attack/Dodge; restore on hide. Only acts on a state change.</summary>
