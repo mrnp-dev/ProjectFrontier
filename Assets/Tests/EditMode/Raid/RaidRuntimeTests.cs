@@ -173,7 +173,8 @@ namespace ProjectFrontier.Raid.Tests
         public void Raiders_WalkInVisibly_BeforeDefendersCanHitThem()
         {
             // #81: defenders used to hit raiders anywhere, so each one died at the spawn point and nothing was seen walking.
-            RaidFlowField f = OpenField(out int sx, out int sy);   // spawn is 17 steps from the gate, reach is 12
+            RaidFlowField f = OpenField(out int sx, out int sy);   // spawn is 17 steps from the gate
+            Assert.Greater(f.Distance(sx, sy), RaidSimulation.EngageRange, "spawn must start outside defender reach");
             var sim = new RaidSimulation(Defended(60), f, sx, sy);
             for (int i = 0; i < 20; i++) sim.Tick(0.1f);           // 2 s
             Assert.Greater(sim.AliveCount, 0, "raiders must still be alive and walking");
