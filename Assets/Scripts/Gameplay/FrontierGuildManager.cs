@@ -352,7 +352,8 @@ namespace ProjectFrontier
             return new BountyFlavorService(
                 primary,
                 () => FrontierConnectionManager.AllowsNetworkCalls,
-                BountyFlavorService.DefaultTimeoutSeconds);
+                BountyFlavorService.DefaultTimeoutSeconds,
+                llm.Service.Usage);   // counted in session token stats (#25)
         }
 
         private string BuildTownContextHint()
