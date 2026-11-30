@@ -761,11 +761,12 @@ namespace ProjectFrontier
                 Vector2 aim = (ppos - bpos).normalized;
                 float baseAng = Mathf.Atan2(aim.y, aim.x) * Mathf.Rad2Deg;
                 int count = _warden.CurrentVolleyCount;
+                int volleyDmg = FloorScaling.Scale(10, FloorScaling.BossMultiplier);
                 for (int i = 0; i < count; i++)
                 {
                     float ang = (baseAng + _warden.VolleyAngle(i)) * Mathf.Deg2Rad;
                     var d = new Vector2(Mathf.Cos(ang), Mathf.Sin(ang));
-                    FireProjectile(bpos + d * 0.9f, d, 10);
+                    FireProjectile(bpos + d * 0.9f, d, volleyDmg);
                 }
             }
         }

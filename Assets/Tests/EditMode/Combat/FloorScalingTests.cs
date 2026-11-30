@@ -25,6 +25,13 @@ namespace ProjectFrontier.Combat.Tests
         }
 
         [Test]
+        public void BossMultiplier_IsTwo_AndVolleyScalesToTwenty()
+        {
+            Assert.AreEqual(2f, FloorScaling.BossMultiplier);
+            Assert.AreEqual(20, FloorScaling.Scale(10, FloorScaling.BossMultiplier));
+        }
+
+        [Test]
         public void Scale_RoundsHalvesAwayFromZero()
         {
             Assert.AreEqual(8, FloorScaling.Scale(5, 1.5f), "7.5 rounds away from zero");
