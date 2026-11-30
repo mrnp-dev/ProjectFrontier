@@ -1120,6 +1120,92 @@ namespace ProjectFrontier
             });
         }
 
+        // ---------------------------------------------------------------------------------
+        // Pets (#23): tameable companions, the homestead pen and forage dig spots
+        // ---------------------------------------------------------------------------------
+
+        /// <summary>Fernfox: a small orange fox with a fern-green scarf and a cream tail tip.</summary>
+        public static Sprite GetFernfoxSprite()
+        {
+            return GetOrBuild("pet_fernfox", 14, 11, (w, h, px) =>
+            {
+                FillRect(px, w, h, 3, 0, 1, 2, FrontierPalette.TimberDark);   // legs
+                FillRect(px, w, h, 8, 0, 1, 2, FrontierPalette.TimberDark);
+                FillRect(px, w, h, 2, 2, 8, 4, FrontierPalette.EmberOrange);  // body
+                FillRect(px, w, h, 0, 4, 3, 3, FrontierPalette.EmberOrange);  // tail
+                FillRect(px, w, h, 0, 6, 2, 2, FrontierPalette.CreamParchment);
+                FillRect(px, w, h, 8, 4, 5, 4, FrontierPalette.EmberOrange);  // head
+                FillRect(px, w, h, 11, 4, 3, 2, FrontierPalette.CreamParchment);
+                SetPx(px, w, h, 13, 5, FrontierPalette.InkDark);              // nose
+                SetPx(px, w, h, 10, 6, FrontierPalette.InkDark);              // eye
+                FillRect(px, w, h, 8, 8, 1, 2, FrontierPalette.EmberOrange);  // ears
+                FillRect(px, w, h, 11, 8, 1, 2, FrontierPalette.EmberOrange);
+                FillRect(px, w, h, 7, 3, 2, 2, FrontierPalette.MeadowMoss);   // scarf
+                ApplyOutline(px, w, h, FrontierPalette.InkDark);
+            });
+        }
+
+        /// <summary>Thistlehog: a round brown hog with a spiky thistle back.</summary>
+        public static Sprite GetThistlehogSprite()
+        {
+            return GetOrBuild("pet_thistlehog", 14, 11, (w, h, px) =>
+            {
+                FillRect(px, w, h, 3, 0, 2, 2, FrontierPalette.TimberDark);
+                FillRect(px, w, h, 9, 0, 2, 2, FrontierPalette.TimberDark);
+                FillRect(px, w, h, 1, 2, 11, 5, FrontierPalette.TimberWarm);  // body
+                FillRect(px, w, h, 2, 7, 8, 2, FrontierPalette.HerbOlive);    // thistle back
+                SetPx(px, w, h, 3, 9, FrontierPalette.HerbOlive);
+                SetPx(px, w, h, 6, 9, FrontierPalette.HerbOlive);
+                SetPx(px, w, h, 9, 9, FrontierPalette.HerbOlive);
+                SetPx(px, w, h, 4, 8, FrontierPalette.RivalViolet);           // thistle flowers
+                SetPx(px, w, h, 8, 8, FrontierPalette.RivalViolet);
+                FillRect(px, w, h, 11, 3, 3, 3, FrontierPalette.Terracotta);  // snout
+                SetPx(px, w, h, 13, 4, FrontierPalette.InkDark);
+                SetPx(px, w, h, 10, 5, FrontierPalette.InkDark);              // eye
+                ApplyOutline(px, w, h, FrontierPalette.InkDark);
+            });
+        }
+
+        public static Sprite GetPetSprite(string speciesId) =>
+            speciesId == "pet_thistlehog" ? GetThistlehogSprite() : GetFernfoxSprite();
+
+        /// <summary>Pet pen: a little straw hut inside a timber rail, with a food bowl.</summary>
+        public static Sprite GetPetPenSprite()
+        {
+            return GetOrBuild("prop_pet_pen", 32, 22, (w, h, px) =>
+            {
+                FillRect(px, w, h, 1, 0, 30, 2, FrontierPalette.MeadowMoss);       // ground
+                FillRect(px, w, h, 10, 2, 13, 9, FrontierPalette.TimberWarm);      // hut wall
+                FillRect(px, w, h, 14, 2, 5, 6, FrontierPalette.InkDark);          // doorway
+                FillRect(px, w, h, 8, 11, 17, 3, FrontierPalette.HearthGold);      // straw roof
+                FillRect(px, w, h, 10, 14, 13, 3, FrontierPalette.HearthGold);
+                FillRect(px, w, h, 13, 17, 7, 2, FrontierPalette.HearthGold);
+                FillRect(px, w, h, 8, 11, 17, 1, FrontierPalette.CowardMustard);
+                for (int x = 1; x < 31; x += 6) FillRect(px, w, h, x, 1, 2, 7, FrontierPalette.TimberDark);  // posts
+                FillRect(px, w, h, 1, 3, 30, 1, FrontierPalette.TimberWarm);       // rails
+                FillRect(px, w, h, 1, 6, 30, 1, FrontierPalette.TimberWarm);
+                FillRect(px, w, h, 24, 2, 4, 2, FrontierPalette.SlatePanel);       // food bowl
+                FillRect(px, w, h, 25, 3, 2, 1, FrontierPalette.HerbOlive);
+                ApplyOutline(px, w, h, FrontierPalette.InkDark);
+            });
+        }
+
+        /// <summary>Forage dig spot: a small mound of fresh soil with a sparkle.</summary>
+        public static Sprite GetDigSpotSprite()
+        {
+            return GetOrBuild("prop_dig_spot", 10, 8, (w, h, px) =>
+            {
+                FillRect(px, w, h, 1, 0, 8, 2, FrontierPalette.DirtEdge);
+                FillRect(px, w, h, 2, 2, 6, 2, FrontierPalette.DirtPath);
+                FillRect(px, w, h, 3, 4, 4, 1, FrontierPalette.DirtPath);
+                SetPx(px, w, h, 4, 6, FrontierPalette.HearthGold);
+                SetPx(px, w, h, 3, 6, FrontierPalette.CreamParchment);
+                SetPx(px, w, h, 5, 6, FrontierPalette.CreamParchment);
+                SetPx(px, w, h, 4, 7, FrontierPalette.CreamParchment);
+                SetPx(px, w, h, 4, 5, FrontierPalette.CreamParchment);
+            });
+        }
+
         public static Sprite GetSporeProjectileSprite()
         {
             return GetOrBuild("proj_spore", 7, 7, (w, h, px) =>

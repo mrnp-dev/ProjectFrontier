@@ -97,7 +97,8 @@ namespace ProjectFrontier.Farm
     [Serializable]
     public sealed class FarmSaveData
     {
-        public const int CurrentVersion = 3;
+        /// <summary>v4 (#23): adds <see cref="pet"/>. v3 and older saves load with no pet.</summary>
+        public const int CurrentVersion = 4;
 
         public int version = CurrentVersion;
         public long savedAtUnixMs;
@@ -108,6 +109,8 @@ namespace ProjectFrontier.Farm
         public int lastDay;
         public InventorySaveData inventory = new InventorySaveData();
         public List<PlotSaveEntry> plots = new List<PlotSaveEntry>();
+        /// <summary>The companion (#23). Saves from before #23 load with an empty species: no pet yet.</summary>
+        public PetSaveData pet = new PetSaveData();
     }
 
     public readonly struct ChunkKey : IEquatable<ChunkKey>

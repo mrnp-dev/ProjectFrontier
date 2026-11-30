@@ -20,7 +20,7 @@ namespace ProjectFrontier
     /// allocation, at most a quarter of the enemies think each frame, and no physics bodies (grid collision against the
     /// floor layout). No LLM calls. Self-bootstraps like the dungeon manager.</para>
     /// </summary>
-    public sealed class FrontierCombatManager : MonoBehaviour, IDungeonContentProvider
+    public sealed partial class FrontierCombatManager : MonoBehaviour, IDungeonContentProvider
     {
         private const int MaxEnemies = 12;
         private const int MaxProjectiles = 16;
@@ -30,6 +30,8 @@ namespace ProjectFrontier
         private const int BossPayload = 1000;
         private const int PlayerPayload = 2000;
         private const int AllyPayload = 2001;
+        /// <summary>The player's pet (#23), also on the Ally layer; see FrontierCombatManager.Pet.cs.</summary>
+        private const int PetPayload = 2002;
         private const float PlayerRadius = 0.32f;
         private const float PickupMagnetRadius = 1.7f;
         private const float PickupCollectRadius = 0.45f;
@@ -285,6 +287,7 @@ namespace ProjectFrontier
 
             if (floor.FloorNumber == 1) _lyraDownedThisRun = false;
             PlaceLyra(floor);
+            PlacePet(floor);
             RefreshHud();
             _hud?.SetCombatVisible(true);
         }
@@ -322,6 +325,7 @@ namespace ProjectFrontier
         {
             ClearFloorContent();
             HideLyra();
+            EndPetRun();
             // Knocked out or not, the player wakes with full HP, all loot and gear kept.
             Player.ResetFull(CombatMath.PlayerMaxHp(ArmorTier()));
             var player = PlayerController2D.Instance;
@@ -361,6 +365,7 @@ namespace ProjectFrontier
             UpdateEnemies(ppos, dt);
             UpdateBoss(ppos, dt);
             UpdateLyra(ppos, dt);
+            UpdatePet(ppos, dt);
             UpdateProjectiles(dt);
             UpdatePickups(ppos, dt);
             UpdateChests(ppos);
@@ -626,6 +631,7 @@ namespace ProjectFrontier
                 int payload = _grid.GetPayload(_query[i]);
                 if (payload == PlayerPayload) HurtPlayer(def.Damage, pos);
                 else if (payload == AllyPayload) HurtLyra(def.Damage, pos);
+                else if (payload == PetPayload) HurtPet(def.Damage, pos);
                 a.StrikeHit = true;
             }
         }
@@ -747,6 +753,7 @@ namespace ProjectFrontier
                     int p = _grid.GetPayload(_query[i]);
                     if (p == PlayerPayload) HurtPlayer(EnemyRoster.MossbackWarden.Damage, bpos);
                     else if (p == AllyPayload) HurtLyra(EnemyRoster.MossbackWarden.Damage, bpos);
+                    else if (p == PetPayload) HurtPet(EnemyRoster.MossbackWarden.Damage, bpos);
                 }
             }
             else if (ev == WardenEvent.VolleyFired)
@@ -941,6 +948,7 @@ namespace ProjectFrontier
                         int payload = _grid.GetPayload(_query[k]);
                         if (payload == PlayerPayload) { if (Player.IsInvulnerable) continue; HurtPlayer(p.Damage, p.Pos - p.Vel); }
                         else if (payload == AllyPayload) HurtLyra(p.Damage, p.Pos - p.Vel);
+                        else if (payload == PetPayload) HurtPet(p.Damage, p.Pos - p.Vel);
                         dead = true;
                     }
                 }
@@ -1182,7 +1190,7 @@ namespace ProjectFrontier
             if (_slamRing != null) _slamRing.gameObject.SetActive(false);
             if (_slash != null) _slash.gameObject.SetActive(false);
             _grid.Clear();
-            _playerHandle = _bossHandle = _lyraHandle = -1;
+            _playerHandle = _bossHandle = _lyraHandle = _petHandle = -1;
             for (int i = 0; i < MaxChests; i++) _chestHandle[i] = -1;
             _bossFightLive = false;
         }

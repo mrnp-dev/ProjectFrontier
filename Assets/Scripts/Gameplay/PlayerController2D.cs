@@ -150,6 +150,9 @@ namespace ProjectFrontier
                     case HomesteadStationKind.Forge:
                         FrontierFarmUI.Instance?.Open(FarmModalTab.Forge);
                         break;
+                    case HomesteadStationKind.PetPen:
+                        FrontierFarmUI.Instance?.Open(FarmModalTab.PetPen);
+                        break;
                     case HomesteadStationKind.RuinsGate:
                     case HomesteadStationKind.DungeonStairs:
                     case HomesteadStationKind.DungeonExit:
