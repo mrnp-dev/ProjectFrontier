@@ -1,3 +1,4 @@
+using ProjectFrontier.Combat;
 using ProjectFrontier.TouchInput;
 using System;
 using ProjectFrontier.World;
@@ -28,11 +29,12 @@ namespace ProjectFrontier
 
         private RectTransform _numbersRoot;
         private GameObject _combatButtons, _hpRoot, _bossRoot, _lyraRoot;
+        private AttackMode _shownAttackMode;
         private RectTransform _interactRect;
         private Vector2 _interactAnchorMin, _interactAnchorMax, _interactPivot, _interactPos, _interactSize;
         private bool _interactMoved;
         private Image _hpFill, _bossFill, _potionImage;
-        private TextMeshProUGUI _hpText, _bossText, _potionText, _lyraText;
+        private TextMeshProUGUI _attackText, _hpText, _bossText, _potionText, _lyraText;
         private TMP_FontAsset _font;
         private Material _fontMat;
         private int _shownHp = -1, _shownMax = -1, _shownPotions = -1;
@@ -85,7 +87,7 @@ namespace ProjectFrontier
             _combatButtons.transform.SetParent(rt, false);
             Stretch((RectTransform)_combatButtons.transform);
             // Layout comes from the pure CombatButtonLayout table (#92); #93/#94 reuse these slots.
-            Attack = MakeButton(_combatButtons.transform, "AttackButton", panel, "ATTACK", 20f, FrontierPalette.Terracotta, CombatSlot.Attack, out _);
+            Attack = MakeButton(_combatButtons.transform, "AttackButton", panel, "ATTACK", 20f, FrontierPalette.Terracotta, CombatSlot.Attack, out _attackText);
             Dodge = MakeButton(_combatButtons.transform, "DodgeButton", panel, "DODGE", 15f, FrontierPalette.ElderIndigo, CombatSlot.Dodge, out _);
             Potion = MakeButton(_combatButtons.transform, "PotionButton", panel, "SALVE", 14f, FrontierPalette.HerbOlive, CombatSlot.Potion, out _potionText);
             // Empty anchors for the four weapon skill buttons (#94). Inactive until that feature fills them.
@@ -168,6 +170,14 @@ namespace ProjectFrontier
             _shownMax = max;
             _hpFill.fillAmount = max > 0 ? (float)hp / max : 0f;
             _hpText.SetText("HP {0} / {1}", hp, max);
+        }
+
+        /// <summary>Relabels the multifunction Attack button (#93). Only touches the text on a mode change.</summary>
+        public void SetAttackMode(AttackMode mode)
+        {
+            if (mode == _shownAttackMode) return;
+            _shownAttackMode = mode;
+            if (_attackText != null) _attackText.SetText(AttackContext.Label(mode));
         }
 
         public void SetPotionCount(int count)

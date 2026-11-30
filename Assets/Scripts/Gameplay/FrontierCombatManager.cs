@@ -380,7 +380,13 @@ namespace ProjectFrontier
         private void HandlePlayerInput(PlayerController2D player, Vector2 ppos)
         {
             var kb = Keyboard.current;
-            bool attack = _hud != null && (_hud.Attack.ConsumePress() || _hud.Attack.Held);
+            // Multifunction button (#93): the context rule picks Attack / PickUp / UseTool; see AttackContext for the priority.
+            AttackMode mode = ResolveAttackMode(ppos, out int pickupIndex);
+            _hud?.SetAttackMode(mode);
+            bool pressed = _hud != null && _hud.Attack.ConsumePress();
+            bool held = _hud != null && _hud.Attack.Held && AttackContext.RepeatsWhileHeld(mode);
+            if (pressed && mode == AttackMode.PickUp) { CollectPickupAt(pickupIndex, ppos); pressed = false; }
+            bool attack = (pressed && mode == AttackMode.Attack) || held;
             bool dodge = _hud != null && _hud.Dodge.ConsumePress();
             bool potion = _hud != null && _hud.Potion.ConsumePress();
             if (kb != null)
@@ -398,6 +404,37 @@ namespace ProjectFrontier
                 SynthAudioManager.Instance?.PlayUiClick();
             }
             if (attack && Player.CanAttack) Swing(player, ppos);
+        }
+
+        private AttackMode ResolveAttackMode(Vector2 ppos, out int pickupIndex)
+        {
+            int near = _grid.QueryNearest(ppos, AttackContext.EngagedRange, CombatLayers.Enemy);
+            float enemyDist = near >= 0 ? Vector2.Distance(_grid.GetPosition(near), ppos) : AttackContext.None;
+            pickupIndex = -1;
+            float best = AttackContext.None;
+            for (int i = 0; i < _pickupCount; i++)
+            {
+                Pickup p = _pickups[i];
+                if (p.Age <= 0.3f) continue;
+                float d = Vector2.Distance(p.Pos, ppos);
+                if (d < best) { best = d; pickupIndex = i; }
+            }
+            return AttackContext.Resolve(enemyDist, best, HeldToolUsable());
+        }
+
+        /// <summary>No tool is held in the ruins yet; tools arrive as items with the item model (#98 doc). Kept as the single hook.</summary>
+        private static bool HeldToolUsable() => false;
+
+        private void CollectPickupAt(int i, Vector2 ppos)
+        {
+            if (i < 0 || i >= _pickupCount) return;
+            Pickup p = _pickups[i];
+            Collect(p, ppos);
+            _grid.Remove(p.Handle);
+            p.Handle = -1;
+            _pickupPool.Release(p);
+            _pickups[i] = _pickups[_pickupCount - 1];
+            _pickups[--_pickupCount] = null;
         }
 
         private void Swing(PlayerController2D player, Vector2 ppos)
