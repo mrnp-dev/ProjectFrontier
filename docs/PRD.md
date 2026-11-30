@@ -24,6 +24,8 @@ Unlike desktop-heavy AI experiments, ProjectFrontier is architected from day one
 - Players who want natural, expressive conversations with NPCs without slow walls of text or desktop-only hardware requirements.
 
 ### Target Hardware (Primary Constraint)
+Reference device for the project (owner decision, #167): an entry-level Android phone of today, about 4 GB RAM and 64 GB storage. Defined once in [TECH_SPEC section 5](TECH_SPEC.md#5-low-end-android-performance--algorithm-blueprint). Visuals and app size are not limited for weaker phones; the Low/Medium/High switches stay.
+
 | Tier | Reference Hardware | Target Performance |
 |---|---|---|
 | **Minimum (Low)** | 2-3 GB RAM Android 7.1+ (API 25+), Mali-G52 / Adreno 610 / PowerVR class GPU | Stable **30 FPS**, no thermal runaway, crisp 16-PPU pixel art, legible native-res UI |
@@ -95,7 +97,7 @@ Purpose: Connect social state to the full cozy ARPG gameplay loop inside a compa
 ## 6. Non-Functional Requirements
 
 - **Frame Rate & Thermals:** >= 30 FPS sustained on Low preset (30 FPS cap to avoid thermal throttling); >= 60 FPS on Medium/High on mid-tier devices.
-- **Memory & APK Size:** Keep release APK lean (< 100 MB for vertical slice; Milestone 1 baseline is 44 MB) and avoid GC spikes during gameplay (`Update`/`FixedUpdate` zero-alloc discipline).
+- **Memory & APK Size:** No hard APK size limit (owner decision, #167); keep the release APK reasonable as a soft target (Milestone 1 baseline is 44 MB) and report the size on each build. Performance targets assume the entry-level reference device in [TECH_SPEC section 5](TECH_SPEC.md#5-low-end-android-performance--algorithm-blueprint) (about 4 GB RAM, 64 GB storage). Avoid GC spikes during gameplay (`Update`/`FixedUpdate` zero-alloc discipline).
 - **Online-only (#37, user decision 2026-11-28):** Villagers depend on the AI, so the game requires internet. Startup gate: no gameplay until internet, UGS sign-in and the AI endpoint are reachable ("Connect to the internet to play" + Retry). Short drops are absorbed quietly (one retry, then built-in lines). After ~12 s of continuous trouble the game pauses behind "Reconnecting..." (day clock, timers and input frozen) and resumes automatically. The local save stays as a cache and crash safety; Cloud Save is the cross-device source (#33). There is no offline play mode.
 - **Security & Privacy:** Never ship LLM API keys in client builds or git commits; route production cloud LLM requests through a thin authenticated backend proxy or user-configured endpoint for dev builds.
 
