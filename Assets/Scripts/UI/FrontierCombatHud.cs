@@ -28,6 +28,9 @@ namespace ProjectFrontier
 
         private RectTransform _numbersRoot;
         private GameObject _combatButtons, _hpRoot, _bossRoot, _lyraRoot;
+        private RectTransform _interactRect;
+        private Vector2 _interactAnchorMin, _interactAnchorMax, _interactPivot, _interactPos, _interactSize;
+        private bool _interactMoved;
         private Image _hpFill, _bossFill, _potionImage;
         private TextMeshProUGUI _hpText, _bossText, _potionText, _lyraText;
         private TMP_FontAsset _font;
@@ -61,6 +64,7 @@ namespace ProjectFrontier
             Transform hudRoot = shell.hudRoot.transform;
             Transform safe = hudRoot.Find("TouchSafeArea");
             if (safe == null) safe = hudRoot;
+            if (shell.hudInteractButton != null) _interactRect = shell.hudInteractButton.GetComponent<RectTransform>();
             if (shell.hudInteractLabel != null)
             {
                 _font = shell.hudInteractLabel.font;
@@ -136,6 +140,25 @@ namespace ProjectFrontier
             if (_combatButtons.activeSelf != visible) _combatButtons.SetActive(visible);
             if (_hpRoot.activeSelf != visible) _hpRoot.SetActive(visible);
             if (!visible) SetBoss(false, null, 0f);
+            MoveInteract(visible);
+        }
+
+        /// <summary>While combat shows, park the TALK button in its own slot so it cannot cover Attack/Dodge; restore on hide. Only acts on a state change.</summary>
+        private void MoveInteract(bool combat)
+        {
+            if (_interactRect == null || _interactMoved == combat) return;
+            _interactMoved = combat;
+            if (combat)
+            {
+                _interactAnchorMin = _interactRect.anchorMin; _interactAnchorMax = _interactRect.anchorMax; _interactPivot = _interactRect.pivot;
+                _interactPos = _interactRect.anchoredPosition; _interactSize = _interactRect.sizeDelta;
+                ApplySlot(_interactRect, CombatSlot.Interact);
+            }
+            else
+            {
+                _interactRect.anchorMin = _interactAnchorMin; _interactRect.anchorMax = _interactAnchorMax; _interactRect.pivot = _interactPivot;
+                _interactRect.anchoredPosition = _interactPos; _interactRect.sizeDelta = _interactSize;
+            }
         }
 
         public void SetHp(int hp, int max)

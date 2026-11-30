@@ -62,5 +62,21 @@ namespace ProjectFrontier.TouchInput.Tests
             Assert.AreEqual(CombatSlot.Skill4, CombatButtonLayout.SkillSlot(99));
             Assert.AreEqual(CombatSlot.Skill1, CombatButtonLayout.SkillSlot(-3));
         }
+
+        [Test]
+        public void InteractSlot_IsAboveTheSkillRow_RightOfCompanion_AndClearOfEverything()
+        {
+            var t = CombatButtonLayout.Get(CombatSlot.Interact);
+            Assert.AreEqual(148f, t.Width); Assert.AreEqual(92f, t.Height);
+            Assert.AreEqual(350f, t.Right); Assert.AreEqual(102f, t.Bottom);
+            var comp = CombatButtonLayout.Get(CombatSlot.Companion);
+            Assert.GreaterOrEqual(t.Right, comp.Left);   // right of the companion toggle, not over it
+            for (int i = 0; i < CombatButtonLayout.SlotCount; i++)
+            {
+                if ((CombatSlot)i == CombatSlot.Interact) continue;
+                Assert.IsFalse(CombatButtonLayout.Overlaps(t, CombatButtonLayout.Get((CombatSlot)i)), "interact overlaps " + (CombatSlot)i);
+            }
+            Assert.AreEqual(76f, CombatButtonLayout.MinTouchSize);
+        }
     }
 }

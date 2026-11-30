@@ -9,7 +9,9 @@ namespace ProjectFrontier.TouchInput
         Skill3 = 4,
         Skill4 = 5,
         Potion = 6,
-        Companion = 7
+        Companion = 7,
+        /// <summary>The TALK/interact button, moved here while the combat HUD is up so it never covers Attack/Dodge.</summary>
+        Interact = 8
     }
 
     /// <summary>
@@ -27,8 +29,8 @@ namespace ProjectFrontier.TouchInput
         public const float JoystickZoneWidth = CanvasWidth * 0.4f;
         public const float Margin = 16f;
         public const float Gap = 10f;
-        /// <summary>Smallest allowed button side (about 46 dp on a 6-inch 1080p phone).</summary>
-        public const float MinTouchSize = 72f;
+        /// <summary>Smallest allowed button side (about 48 dp on a 6-inch 1080p phone).</summary>
+        public const float MinTouchSize = 76f;
         /// <summary>The cluster may never rise above this fraction of the height (view stays clear).</summary>
         public const float MaxClusterHeightFraction = 0.36f;
 
@@ -39,7 +41,7 @@ namespace ProjectFrontier.TouchInput
             public float Top => Bottom + Height;
         }
 
-        public const int SlotCount = 8;
+        public const int SlotCount = 9;
         public const int SkillSlotCount = 4;
 
         public static SlotRect Get(CombatSlot slot)
@@ -57,6 +59,7 @@ namespace ProjectFrontier.TouchInput
                 case CombatSlot.Skill3: return R(skillRight0 + 2f * (skill + Gap), Margin, skill, skill);
                 case CombatSlot.Skill4: return R(skillRight0 + 3f * (skill + Gap), Margin, skill, skill);
                 case CombatSlot.Potion: return R(Margin + 14f, stack, skill, skill);
+                case CombatSlot.Interact: return R(350f, 102f, 148f, 92f);   // above the skill row, right of the Companion toggle, clear of Potion
                 default: return R(dodgeRight, Margin + dodge + Gap, 210f, 52f);   // companion toggle above the Dodge/skill row, only at the ruins gate
             }
         }
