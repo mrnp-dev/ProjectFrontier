@@ -1,0 +1,184 @@
+using NUnit.Framework;
+using ProjectFrontier.Social;
+using UnityEngine;
+using UnityEngine.TestTools.Constraints;
+using Is = UnityEngine.TestTools.Constraints.Is;
+
+namespace ProjectFrontier.Raid.Tests
+{
+    public class RaidPersistenceTests
+    {
+        [Test]
+        public void OldSave_WithoutRaidField_LoadsAsIdle()
+        {
+            var data = JsonUtility.FromJson<SocialSaveData>("{\"version\":1,\"day\":4,\"relationships\":[],\"rumors\":[]}");
+            var social = new SocialState();
+            social.LoadFrom(data);
+            Assert.IsNull(social.RaidJson);
+            RaidState s = RaidPersistence.Load(social.RaidJson, 7, new RaidScheduleConfig());
+            Assert.AreEqual(RaidPhase.Idle, s.Phase);
+            Assert.AreEqual(RaidOutcome.None, s.Outcome);
+            Assert.AreEqual(0, s.fighterIds.Length);
+        }
+
+        [Test]
+        public void CorruptOrEmptyJson_LoadsAsIdle()
+        {
+            Assert.AreEqual(RaidPhase.Idle, RaidPersistence.Load("", 3, null).Phase);
+            Assert.AreEqual(RaidPhase.Idle, RaidPersistence.Load("{not json", 3, null).Phase);
+        }
+
+        [Test]
+        public void RaidState_SurvivesSocialSaveRoundTrip()
+        {
+            var raid = RaidState.Schedule(11, new RaidScheduleConfig());
+            raid.Begin(new[] { "tobin", "greta" }, new[] { 30, 80 });
+            raid.wave = 1; raid.townIntegrity = 70; raid.damagedBuildings = 2; raid.aftermathApplied = false;
+
+            var a = new SocialState { RaidJson = RaidPersistence.ToJson(raid) };
+            string json = JsonUtility.ToJson(a.ToSaveData(1234));
+            var b = new SocialState();
+            b.LoadFrom(JsonUtility.FromJson<SocialSaveData>(json));
+            RaidState back = RaidPersistence.Load(b.RaidJson, 99, new RaidScheduleConfig());
+
+            Assert.AreEqual(RaidPhase.Active, back.Phase);
+            Assert.AreEqual(1, back.wave);
+            Assert.AreEqual(70, back.townIntegrity);
+            CollectionAssert.AreEqual(new[] { 30, 80 }, back.morale);
+            Assert.AreEqual(raid.plannedDay, back.plannedDay);
+        }
+
+        [Test]
+        public void LoadingAnotherSaveClearsRaidState()
+        {
+            var a = new SocialState { RaidJson = "{}" };
+            a.LoadFrom(null);
+            Assert.IsNull(a.RaidJson);
+        }
+
+        [Test]
+        public void SavedRaid_ClampsHostileValues()
+        {
+            string json = "{\"seed\":1,\"plannedDay\":3,\"phase\":2,\"wave\":99,\"wavesTotal\":3,\"townIntegrity\":900,\"damagedBuildings\":50,\"fighterIds\":[\"tobin\"],\"morale\":[500]}";
+            RaidState s = RaidPersistence.Load(json, 1, null);
+            Assert.AreEqual(2, s.wave);
+            Assert.AreEqual(100, s.townIntegrity);
+            Assert.AreEqual(100, s.morale[0]);
+            Assert.AreEqual(RaidOutcomeRules.MaxDamagedBuildings, s.damagedBuildings);
+        }
+    }
+
+    public class RaidSimulationTests
+    {
+        private static RaidFlowField OpenField(out int sx, out int sy)
+        {
+            var f = new RaidFlowField(20, 10);
+            Assert.IsTrue(f.Compute(1, 5));
+            sx = 18; sy = 5;
+            return f;
+        }
+
+        private static RaidState Defended(int morale)
+        {
+            var ids = new string[AdventurerRoster.All.Count];
+            var m = new int[ids.Length];
+            for (int i = 0; i < ids.Length; i++) { ids[i] = AdventurerRoster.All[i].NpcId; m[i] = morale; }
+            var s = new RaidState();
+            s.Begin(ids, m);
+            return s;
+        }
+
+        private static void RunToEnd(RaidSimulation sim)
+        {
+            for (int i = 0; i < 3000 && !sim.Finished; i++) sim.Tick(0.1f);
+        }
+
+        [Test]
+        public void DefendedRaid_AlwaysFinishes_WithBoundedState()
+        {
+            RaidFlowField f = OpenField(out int sx, out int sy);
+            RaidState st = Defended(60);
+            var sim = new RaidSimulation(st, f, sx, sy);
+            RunToEnd(sim);
+            Assert.IsTrue(sim.Finished);
+            Assert.That(st.townIntegrity, Is.InRange(0, 100));
+            Assert.AreNotEqual(RaidOutcome.None, sim.Result);
+            Assert.AreEqual(0, sim.AliveCount);
+        }
+
+        [Test]
+        public void StrongDefenders_DoNotLose()
+        {
+            RaidFlowField f = OpenField(out int sx, out int sy);
+            RaidState st = Defended(60);
+            var sim = new RaidSimulation(st, f, sx, sy);
+            RunToEnd(sim);
+            Assert.AreNotEqual(RaidOutcome.Overrun, sim.Result);
+            Assert.AreEqual(st.wavesTotal, sim.WavesCleared);
+        }
+
+        [Test]
+        public void NoDefenders_IsOverrun_ButOnlySoftLoss()
+        {
+            RaidFlowField f = OpenField(out int sx, out int sy);
+            var st = new RaidState();
+            st.Begin(new string[0], new int[0]);
+            var sim = new RaidSimulation(st, f, sx, sy);
+            RunToEnd(sim);
+            Assert.AreEqual(RaidOutcome.Overrun, sim.Result);
+            Assert.AreEqual(0, st.townIntegrity);   // an undefended town is fully overrun, never 'held'
+            RaidAftermath a = RaidOutcomeRules.Aftermath(sim.Result, 500, st.townIntegrity);
+            Assert.That(-a.GoldDelta, Is.InRange(0, RaidOutcomeRules.MaxLossGold));
+            Assert.AreEqual(0, RaidOutcomeRules.Aftermath(RaidOutcome.Overrun, 0, 0).GoldDelta);
+        }
+
+        [Test]
+        public void Resume_RestartsWaveWithSavedMorale()
+        {
+            RaidFlowField f = OpenField(out int sx, out int sy);
+            RaidState st = Defended(42);
+            st.wave = 1;
+            var sim = new RaidSimulation(st, f, sx, sy);
+            Assert.AreEqual(1, sim.WavesCleared);
+            Assert.AreEqual(0, sim.AliveCount);
+            for (int i = 0; i < sim.FighterCount; i++) Assert.AreEqual(42, sim.MoraleOf(i));
+        }
+
+        [Test]
+        public void Encourage_RaisesMorale_OfFightersWhoListen()
+        {
+            RaidFlowField f = OpenField(out int sx, out int sy);
+            RaidState st = Defended(50);
+            var sim = new RaidSimulation(st, f, sx, sy);
+            int affected = sim.PlayerAction(RaidMoraleEvent.Encouraged);
+            Assert.Greater(affected, 0);
+            bool anyUp = false;
+            for (int i = 0; i < sim.FighterCount; i++) if (sim.MoraleOf(i) > 50) anyUp = true;
+            Assert.IsTrue(anyUp);
+        }
+
+        [Test]
+        public void Rally_LetsProudFightersTakeOrders()
+        {
+            RaidFlowField f = OpenField(out int sx, out int sy);
+            RaidState st = new RaidState();
+            st.Begin(new[] { AdventurerRoster.Cassian }, new[] { 50 });
+            var sim = new RaidSimulation(st, f, sx, sy);
+            Assert.AreEqual(0, sim.PlayerAction(RaidMoraleEvent.Encouraged));   // show-off ignores orders
+            sim.PlayerAction(RaidMoraleEvent.Flattered);
+            Assert.AreEqual(1, sim.PlayerAction(RaidMoraleEvent.Encouraged));
+        }
+
+        [Test]
+        public void Tick_DoesNotAllocate()
+        {
+            RaidFlowField f = OpenField(out int sx, out int sy);
+            RaidState st = Defended(60);
+            var sim = new RaidSimulation(st, f, sx, sy);
+            for (int i = 0; i < 40; i++) sim.Tick(0.1f);
+            System.Action run = () => { for (int i = 0; i < 20; i++) sim.Tick(0.1f); };
+            run(); run();
+            Assert.That(() => run(), Is.Not.AllocatingGCMemory());
+        }
+    }
+}
