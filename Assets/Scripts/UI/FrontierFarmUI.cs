@@ -12,7 +12,9 @@ namespace ProjectFrontier
     {
         Bag = 0,
         Craft = 1,
-        PipShop = 2
+        PipShop = 2,
+        /// <summary>Bram's forge (#22): gear upgrades from ruins loot, and he buys loot. Opened at the anvil.</summary>
+        Forge = 3
     }
 
     /// <summary>
@@ -256,6 +258,7 @@ namespace ProjectFrontier
                 {
                     FarmModalTab.Craft => "CRAFTING BENCH · POTIONS & SALVES",
                     FarmModalTab.PipShop => "PIP'S HERB STALL · SEEDS & RECIPES",
+                    FarmModalTab.Forge => "BRAM'S FORGE · BLADES & ARMOUR",
                     _ => "HOMESTEAD SATCHEL · SEEDS, HERBS & POTIONS"
                 };
             }
@@ -266,6 +269,10 @@ namespace ProjectFrontier
                 {
                     RelationshipState standing = mgr.GetPipStanding();
                     modalStandingText.text = "PIP: " + ItemCatalog.GetStandingPriceNote(standing);
+                }
+                else if (ActiveTab == FarmModalTab.Forge)
+                {
+                    modalStandingText.text = "BRAM: " + ItemCatalog.GetStandingPriceNote(mgr.GetBramStanding()) + " · BRING RUINS LOOT";
                 }
                 else if (ActiveTab == FarmModalTab.Craft)
                 {
@@ -296,6 +303,9 @@ namespace ProjectFrontier
                 case FarmModalTab.PipShop:
                     BuildShopRows(mgr, inv);
                     break;
+                case FarmModalTab.Forge:
+                    BuildForgeRows(mgr, inv);
+                    break;
             }
         }
 
@@ -323,6 +333,10 @@ namespace ProjectFrontier
                     string id = item.Id;
                     AddActionRow(left, sub, "DRINK", true, FrontierPalette.HearthGold,
                         () => { mgr.UsePotion(id, out string msg); ShowFeedbackToast(msg); });
+                }
+                else if (item.Category == ItemCategory.Material)
+                {
+                    AddActionRow(left, $"{sub} (SELL {item.SellPrice}G AT BRAM'S)", "LOOT", false, FrontierPalette.ForgeSoot, null);
                 }
                 else
                 {
@@ -422,6 +436,55 @@ namespace ProjectFrontier
                     FrontierPalette.FrontierTeal,
                     () => { mgr.SellItemToPip(id, 1, out string msg); ShowFeedbackToast(msg); });
             }
+        }
+
+        private void BuildForgeRows(FrontierFarmManager mgr, InventoryState inv)
+        {
+            RelationshipState bram = mgr.GetBramStanding();
+            AddForgeRow(mgr, inv, GearSlot.Weapon, bram);
+            AddForgeRow(mgr, inv, GearSlot.Armor, bram);
+
+            bool anyLoot = false;
+            for (int i = 0; i < ItemCatalog.AllItems.Length; i++)
+            {
+                ItemDef item = ItemCatalog.AllItems[i];
+                if (item.Category != ItemCategory.Material) continue;
+                int owned = inv.GetCount(item.Id);
+                if (owned <= 0) continue;
+                anyLoot = true;
+                string id = item.Id;
+                AddActionRow($"SELL {item.DisplayName.ToUpperInvariant()} (HAVE {owned})", item.Description, $"SELL +{item.SellPrice}G", true,
+                    FrontierPalette.FrontierTeal, () => { mgr.SellLootToBram(id, 1, out string msg); ShowFeedbackToast(msg); });
+            }
+            if (!anyLoot) AddInfoRow("Bram: \"Bring me ore and spoils from the Frontier Ruins, east of the square.\"");
+        }
+
+        private void AddForgeRow(FrontierFarmManager mgr, InventoryState inv, GearSlot slot, RelationshipState bram)
+        {
+            int tier = inv.GetGearTier(slot);
+            GearTierDef current = ForgeCatalog.Get(slot, tier);
+            GearTierDef next = ForgeCatalog.Next(slot, tier);
+            string what = slot == GearSlot.Weapon ? $"{current.Power} DMG" : $"-{current.Power} DMG TAKEN, +{current.BonusHp} HP";
+            if (next == null)
+            {
+                AddActionRow($"{current.DisplayName.ToUpperInvariant()} ({what})", current.Description, "MASTERWORK", false, FrontierPalette.SlatePanel, null);
+                return;
+            }
+
+            bool can = inv.CanForge(slot, bram, out int cost, out string missing);
+            string mats = string.Empty;
+            for (int i = 0; i < next.Materials.Length; i++)
+            {
+                var m = next.Materials[i];
+                ItemDef def = ItemCatalog.GetItem(m.ItemId);
+                string part = $"{m.Count}x {(def != null ? def.DisplayName : m.ItemId)} ({inv.GetCount(m.ItemId)})";
+                mats = mats.Length == 0 ? part : mats + ", " + part;
+            }
+            string gain = slot == GearSlot.Weapon ? $"{next.Power} DMG" : $"-{next.Power} DMG TAKEN, +{next.BonusHp} HP";
+            AddActionRow($"{current.DisplayName.ToUpperInvariant()} > {next.DisplayName.ToUpperInvariant()} ({gain})",
+                $"{cost}G + {mats}", can ? $"FORGE {cost}G" : missing, can,
+                can ? FrontierPalette.EmberOrange : FrontierPalette.ForgeSoot,
+                () => { mgr.ForgeUpgrade(slot, out string msg); ShowFeedbackToast(msg); });
         }
 
         private static string FormatIngredients(RecipeDef recipe, InventoryState inv)

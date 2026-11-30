@@ -59,6 +59,10 @@ namespace ProjectFrontier
         public event Action<string> StatusFeedback;
         public event Action<string, int> CropHarvested;
         public event Action<string, int> ItemCrafted;
+        /// <summary>A potion was drunk (#22: the combat manager applies Heal to the player's ruins HP).</summary>
+        public event Action<ItemDef> PotionUsed;
+        /// <summary>Bram forged a new gear tier (#22).</summary>
+        public event Action<GearTierDef> GearForged;
 
         private SpriteRenderer[] _soilRenderers;
         private SpriteRenderer[] _cropRenderers;
@@ -364,6 +368,60 @@ namespace ProjectFrontier
             return true;
         }
 
+        public RelationshipState GetBramStanding()
+        {
+            var social = FrontierSocialManager.Instance;
+            return social != null ? social.Get("bram").State : RelationshipState.Neutral;
+        }
+
+        /// <summary>Bram forges the next weapon/armour tier from gold + ruins loot (#22).</summary>
+        public bool ForgeUpgrade(GearSlot slot, out string message)
+        {
+            message = string.Empty;
+            if (Inventory == null) return false;
+            RelationshipState bram = GetBramStanding();
+            if (!Inventory.TryForge(slot, bram, out GearTierDef forged, out int cost))
+            {
+                Inventory.CanForge(slot, bram, out _, out string missing);
+                message = missing == "MAXED" ? "BRAM: \"CAN'T BETTER THAT ONE.\"" : missing == "NEED GOLD" ? "NOT ENOUGH GOLD" : "NEED MORE RUINS LOOT";
+                StatusFeedback?.Invoke(message);
+                return false;
+            }
+
+            _dirty = true;
+            SynthAudioManager.Instance?.PlayMilestone();
+            message = $"FORGED {forged.DisplayName.ToUpperInvariant()} (-{cost}G)";
+            if (PlayerController2D.Instance != null)
+            {
+                PlayerController2D.Instance.Motion?.PlayPickupPop();
+                FeelManager.Instance?.PlayPickupFeedback(PlayerController2D.Instance.transform.position + Vector3.up * 0.5f, message);
+            }
+            SaveNow(forceCloud: true);
+            GearForged?.Invoke(forged);
+            StatusFeedback?.Invoke(message);
+            return true;
+        }
+
+        /// <summary>Bram buys ruins loot (ore, parts, relics) at its sell price.</summary>
+        public bool SellLootToBram(string itemId, int quantity, out string message)
+        {
+            message = string.Empty;
+            if (Inventory == null || ForgeCatalog.GetBramBuyPrice(itemId) <= 0) return false;
+            if (!Inventory.TrySellItem(itemId, quantity, out int earned))
+            {
+                message = "NONE TO SELL";
+                StatusFeedback?.Invoke(message);
+                return false;
+            }
+            _dirty = true;
+            SynthAudioManager.Instance?.PlayPickup();
+            ItemDef item = ItemCatalog.GetItem(itemId);
+            message = $"SOLD {quantity}X {(item != null ? item.DisplayName.ToUpperInvariant() : itemId)} (+{earned}G)";
+            SaveNow(forceCloud: false);
+            StatusFeedback?.Invoke(message);
+            return true;
+        }
+
         public bool UsePotion(string potionItemId, out string message)
         {
             message = string.Empty;
@@ -391,6 +449,7 @@ namespace ProjectFrontier
                 FeelManager.Instance?.PlayPickupFeedback(PlayerController2D.Instance.transform.position + Vector3.up * 0.5f, message);
             }
             SaveNow(forceCloud: false);
+            PotionUsed?.Invoke(used);
             StatusFeedback?.Invoke(message);
             return true;
         }

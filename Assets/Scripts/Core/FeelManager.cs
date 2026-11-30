@@ -107,6 +107,12 @@ namespace ProjectFrontier
             _milestoneRoutine = null;
         }
 
+        /// <summary>Camera shake for combat impacts (#22). Strength ~0.1 light hit, ~0.25 boss slam.</summary>
+        public void Shake(float strength)
+        {
+            if (impulseSource != null) impulseSource.GenerateImpulse(Mathf.Clamp(strength, 0f, 0.4f));
+        }
+
         public void HideTransientOverlays()
         {
             if (_milestoneRoutine != null) { StopCoroutine(_milestoneRoutine); _milestoneRoutine = null; }

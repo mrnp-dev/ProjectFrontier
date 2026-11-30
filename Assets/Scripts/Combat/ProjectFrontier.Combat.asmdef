@@ -1,0 +1,19 @@
+{
+    "name": "ProjectFrontier.Combat",
+    "rootNamespace": "ProjectFrontier.Combat",
+    "references": [
+        "ProjectFrontier.Dungeon",
+        "ProjectFrontier.Farm",
+        "ProjectFrontier.Social",
+        "ProjectFrontier.World"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

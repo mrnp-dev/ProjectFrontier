@@ -15,7 +15,9 @@ namespace ProjectFrontier
         /// <summary>Stairs down to the next ruins floor (#21).</summary>
         DungeonStairs = 6,
         /// <summary>Waystone back to Oakhaven; on floor 3 also the way out after the mini-boss (#21).</summary>
-        DungeonExit = 7
+        DungeonExit = 7,
+        /// <summary>Bram's anvil: forge upgrades and loot sales (#22).</summary>
+        Forge = 8
     }
 
     /// <summary>
@@ -85,6 +87,7 @@ namespace ProjectFrontier
             HomesteadStationKind.RuinsGate => "RUINS",
             HomesteadStationKind.DungeonStairs => "DESCEND",
             HomesteadStationKind.DungeonExit => "LEAVE",
+            HomesteadStationKind.Forge => "FORGE",
             _ => "USE"
         };
 
@@ -98,6 +101,7 @@ namespace ProjectFrontier
             HomesteadStationKind.RuinsGate => FrontierPalette.FrontierTeal,
             HomesteadStationKind.DungeonStairs => FrontierPalette.VeteranMoss,
             HomesteadStationKind.DungeonExit => FrontierPalette.FrontierTeal,
+            HomesteadStationKind.Forge => FrontierPalette.EmberOrange,
             _ => FrontierPalette.FrontierTeal
         };
     }

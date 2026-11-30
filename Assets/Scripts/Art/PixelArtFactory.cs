@@ -1060,6 +1060,168 @@ namespace ProjectFrontier
             });
         }
 
+        // ------------------------------------------------------------------ Frontier Ruins combat (#22)
+
+        /// <summary>Mossling: a round moss blob with a leaf sprout and beady eyes.</summary>
+        public static Sprite GetMosslingSprite()
+        {
+            return GetOrBuild("enemy_mossling", 14, 12, (w, h, px) =>
+            {
+                FillRect(px, w, h, 2, 0, 10, 2, FrontierPalette.VeteranMoss);
+                FillRect(px, w, h, 1, 2, 12, 6, FrontierPalette.MeadowMoss);
+                FillRect(px, w, h, 3, 8, 8, 2, FrontierPalette.MeadowMoss);
+                FillRect(px, w, h, 2, 2, 10, 1, FrontierPalette.VeteranMoss);
+                FillRect(px, w, h, 4, 5, 2, 2, FrontierPalette.CreamParchment);
+                FillRect(px, w, h, 8, 5, 2, 2, FrontierPalette.CreamParchment);
+                SetPx(px, w, h, 5, 5, FrontierPalette.InkDark);
+                SetPx(px, w, h, 9, 5, FrontierPalette.InkDark);
+                FillRect(px, w, h, 6, 10, 1, 2, FrontierPalette.MeadowLight);
+                SetPx(px, w, h, 7, 11, FrontierPalette.MeadowLight);
+                SetPx(px, w, h, 3, 7, FrontierPalette.MeadowLight);
+                ApplyOutline(px, w, h, FrontierPalette.InkDark);
+            });
+        }
+
+        /// <summary>Rubble Beetle: a stone-shelled beetle with a cracked carapace.</summary>
+        public static Sprite GetRubbleBeetleSprite()
+        {
+            return GetOrBuild("enemy_rubble_beetle", 16, 12, (w, h, px) =>
+            {
+                FillRect(px, w, h, 2, 0, 2, 2, FrontierPalette.ForgeSoot);
+                FillRect(px, w, h, 7, 0, 2, 2, FrontierPalette.ForgeSoot);
+                FillRect(px, w, h, 12, 0, 2, 2, FrontierPalette.ForgeSoot);
+                FillRect(px, w, h, 1, 2, 12, 7, FrontierPalette.CobbleStone);
+                FillRect(px, w, h, 3, 9, 8, 2, FrontierPalette.CobbleStone);
+                FillRect(px, w, h, 7, 2, 1, 9, FrontierPalette.ForgeSoot);   // shell seam
+                SetPx(px, w, h, 4, 6, FrontierPalette.ForgeSoot);
+                SetPx(px, w, h, 10, 5, FrontierPalette.ForgeSoot);
+                FillRect(px, w, h, 13, 3, 3, 4, FrontierPalette.SlatePanel);  // head
+                SetPx(px, w, h, 15, 6, FrontierPalette.EmberOrange);
+                FillRect(px, w, h, 2, 8, 3, 1, FrontierPalette.VeteranMoss);
+                ApplyOutline(px, w, h, FrontierPalette.InkDark);
+            });
+        }
+
+        /// <summary>Sporecap: a squat mushroom with a spotted cap.</summary>
+        public static Sprite GetSporecapSprite()
+        {
+            return GetOrBuild("enemy_sporecap", 14, 16, (w, h, px) =>
+            {
+                FillRect(px, w, h, 4, 0, 6, 7, FrontierPalette.CreamParchment);  // stem
+                FillRect(px, w, h, 5, 3, 1, 2, FrontierPalette.InkDark);
+                FillRect(px, w, h, 8, 3, 1, 2, FrontierPalette.InkDark);
+                FillRect(px, w, h, 1, 7, 12, 5, FrontierPalette.TavernWine);     // cap
+                FillRect(px, w, h, 3, 12, 8, 2, FrontierPalette.TavernWine);
+                FillRect(px, w, h, 3, 9, 2, 2, FrontierPalette.CreamParchment);
+                FillRect(px, w, h, 8, 10, 2, 2, FrontierPalette.CreamParchment);
+                SetPx(px, w, h, 6, 12, FrontierPalette.CreamParchment);
+                FillRect(px, w, h, 1, 7, 12, 1, FrontierPalette.DuskAlert);
+                ApplyOutline(px, w, h, FrontierPalette.InkDark);
+            });
+        }
+
+        public static Sprite GetSporeProjectileSprite()
+        {
+            return GetOrBuild("proj_spore", 7, 7, (w, h, px) =>
+            {
+                FillRect(px, w, h, 1, 2, 5, 3, FrontierPalette.HerbOlive);
+                FillRect(px, w, h, 2, 1, 3, 5, FrontierPalette.HerbOlive);
+                SetPx(px, w, h, 2, 4, FrontierPalette.CreamParchment);
+                ApplyOutline(px, w, h, FrontierPalette.InkDark);
+            });
+        }
+
+        public static Sprite GetRuinsChestSprite(bool open)
+        {
+            return GetOrBuild(open ? "prop_ruins_chest_open" : "prop_ruins_chest", 14, 12, (w, h, px) =>
+            {
+                FillRect(px, w, h, 1, 0, 12, 7, FrontierPalette.TimberDark);
+                FillRect(px, w, h, 1, 3, 12, 1, FrontierPalette.BrassBorder);
+                if (open)
+                {
+                    FillRect(px, w, h, 2, 7, 10, 2, FrontierPalette.InkDark);
+                    FillRect(px, w, h, 1, 9, 12, 3, FrontierPalette.TimberWarm);
+                    SetPx(px, w, h, 5, 7, FrontierPalette.HearthGold);
+                    SetPx(px, w, h, 8, 8, FrontierPalette.HearthGold);
+                }
+                else
+                {
+                    FillRect(px, w, h, 1, 7, 12, 4, FrontierPalette.TimberWarm);
+                    FillRect(px, w, h, 1, 7, 12, 1, FrontierPalette.BrassBorder);
+                    FillRect(px, w, h, 6, 5, 2, 3, FrontierPalette.HearthGold);
+                }
+                ApplyOutline(px, w, h, FrontierPalette.InkDark);
+            });
+        }
+
+        /// <summary>Small world icon for a dropped ruins item (or gold).</summary>
+        public static Sprite GetLootIconSprite(string itemId)
+        {
+            Color main, accent;
+            switch (itemId)
+            {
+                case "ore_ruin_iron": main = FrontierPalette.Terracotta; accent = FrontierPalette.CobbleStone; break;
+                case "part_moss_hide": main = FrontierPalette.MeadowMoss; accent = FrontierPalette.VeteranMoss; break;
+                case "part_beetle_shell": main = FrontierPalette.CobbleStone; accent = FrontierPalette.ForgeSoot; break;
+                case "part_spore_sac": main = FrontierPalette.TavernWine; accent = FrontierPalette.CreamParchment; break;
+                case "relic_ruin_idol": main = FrontierPalette.BrassBorder; accent = FrontierPalette.HearthGold; break;
+                case "relic_warden_heartstone": main = FrontierPalette.FrontierTeal; accent = FrontierPalette.CreamParchment; break;
+                default: main = FrontierPalette.HearthGold; accent = FrontierPalette.CreamParchment; break;   // gold coins
+            }
+            return GetOrBuild("loot_" + itemId, 9, 9, (w, h, px) =>
+            {
+                FillRect(px, w, h, 2, 1, 5, 7, main);
+                FillRect(px, w, h, 1, 2, 7, 5, main);
+                FillRect(px, w, h, 3, 4, 2, 2, accent);
+                SetPx(px, w, h, 2, 6, accent);
+                ApplyOutline(px, w, h, FrontierPalette.InkDark);
+            });
+        }
+
+        /// <summary>White crescent for the sword swing; rotated toward the facing at runtime.</summary>
+        public static Sprite GetSlashArcSprite()
+        {
+            return GetOrBuild("fx_slash_arc", 24, 24, (w, h, px) =>
+            {
+                for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    float dx = x - 6f, dy = y - 11.5f;
+                    float d = Mathf.Sqrt(dx * dx + dy * dy);
+                    if (dx < 0f || d < 11f || d > 15f) continue;
+                    float fade = Mathf.Clamp01(1f - Mathf.Abs(dy) / 15f);
+                    SetPx(px, w, h, x, y, new Color(1f, 0.97f, 0.88f, 0.35f + 0.65f * fade));
+                }
+            });
+        }
+
+        /// <summary>Ground ring for the Warden's slam telegraph (scaled up during the wind-up).</summary>
+        public static Sprite GetSlamRingSprite()
+        {
+            return GetOrBuild("fx_slam_ring", 32, 32, (w, h, px) =>
+            {
+                for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    float d = Mathf.Sqrt((x - 15.5f) * (x - 15.5f) + (y - 15.5f) * (y - 15.5f));
+                    if (d <= 15.5f && d >= 13.5f) SetPx(px, w, h, x, y, new Color(1f, 1f, 1f, 0.95f));
+                    else if (d < 13.5f) SetPx(px, w, h, x, y, new Color(1f, 1f, 1f, 0.18f));
+                }
+            });
+        }
+
+        public static Sprite GetHitSparkSprite()
+        {
+            return GetOrBuild("fx_hit_spark", 11, 11, (w, h, px) =>
+            {
+                Color c = FrontierPalette.CreamParchment;
+                FillRect(px, w, h, 5, 0, 1, 11, c);
+                FillRect(px, w, h, 0, 5, 11, 1, c);
+                for (int i = 2; i <= 8; i++) { SetPx(px, w, h, i, i, FrontierPalette.HearthGold); SetPx(px, w, h, i, 10 - i, FrontierPalette.HearthGold); }
+                FillRect(px, w, h, 4, 4, 3, 3, Color.white);
+            });
+        }
+
         private static Sprite GetOrBuild(string key, int width, int height, System.Action<int, int, Color[]> paint, float ppu = PPU, Vector4 border = default)
         {
             if (Cache.TryGetValue(key, out Sprite existing) && existing != null)

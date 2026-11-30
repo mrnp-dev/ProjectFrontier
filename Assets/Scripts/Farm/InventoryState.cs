@@ -25,6 +25,9 @@ namespace ProjectFrontier.Farm
     {
         public int version = 1;
         public int gold;
+        /// <summary>Bram's forge tiers (#22, inventory v2). Missing in v1 saves, which load as the starter gear (0).</summary>
+        public int weaponTier;
+        public int armorTier;
         public string selectedSeedId;
         public List<ItemStackData> items = new List<ItemStackData>();
         public List<string> unlockedRecipes = new List<string>();
@@ -45,7 +48,11 @@ namespace ProjectFrontier.Farm
         private readonly HashSet<string> _unlockedRecipes = new HashSet<string>(StringComparer.Ordinal);
         private readonly List<ActiveBuffData> _activeBuffs = new List<ActiveBuffData>(4);
 
+        public const int CurrentSaveVersion = 2;
+
         public int Gold { get; private set; }
+        public int WeaponTier { get; private set; }
+        public int ArmorTier { get; private set; }
         public string SelectedSeedId { get; private set; } = ItemCatalog.SeedMoonmint;
         public IReadOnlyList<ActiveBuffData> ActiveBuffs => _activeBuffs;
 
@@ -61,6 +68,8 @@ namespace ProjectFrontier.Farm
             _items.Clear();
             _unlockedRecipes.Clear();
             _activeBuffs.Clear();
+            WeaponTier = 0;
+            ArmorTier = 0;
 
             for (int i = 0; i < ItemCatalog.AllRecipes.Length; i++)
             {
@@ -150,6 +159,45 @@ namespace ProjectFrontier.Farm
                 if (GetCount(sid) > 0) return sid;
             }
             return null;
+        }
+
+        public int GetGearTier(GearSlot slot) => slot == GearSlot.Weapon ? WeaponTier : ArmorTier;
+
+        /// <summary>Can Bram forge the next tier of this slot right now? <paramref name="missing"/> says why not.</summary>
+        public bool CanForge(GearSlot slot, RelationshipState bramStanding, out int goldCost, out string missing)
+        {
+            goldCost = 0;
+            missing = null;
+            GearTierDef next = ForgeCatalog.Next(slot, GetGearTier(slot));
+            if (next == null) { missing = "MAXED"; return false; }
+            goldCost = ForgeCatalog.GetBramPrice(next.GoldCost, bramStanding);
+            for (int i = 0; i < next.Materials.Length; i++)
+            {
+                if (GetCount(next.Materials[i].ItemId) < next.Materials[i].Count) { missing = "NEED LOOT"; return false; }
+            }
+            if (Gold < goldCost) { missing = "NEED GOLD"; return false; }
+            return true;
+        }
+
+        /// <summary>Forges the next tier: takes the gold and materials and raises the tier, all or nothing.</summary>
+        public bool TryForge(GearSlot slot, RelationshipState bramStanding, out GearTierDef forged, out int goldCost)
+        {
+            forged = null;
+            if (!CanForge(slot, bramStanding, out goldCost, out _)) return false;
+            GearTierDef next = ForgeCatalog.Next(slot, GetGearTier(slot));
+            for (int i = 0; i < next.Materials.Length; i++)
+            {
+                var m = next.Materials[i];
+                int left = GetCount(m.ItemId) - m.Count;
+                if (left <= 0) _items.Remove(m.ItemId);
+                else _items[m.ItemId] = left;
+            }
+            Gold -= goldCost;
+            if (slot == GearSlot.Weapon) WeaponTier = next.Tier;
+            else ArmorTier = next.Tier;
+            forged = next;
+            Changed?.Invoke();
+            return true;
         }
 
         public bool IsRecipeUnlocked(string recipeId) =>
@@ -319,8 +367,10 @@ namespace ProjectFrontier.Farm
         {
             var data = new InventorySaveData
             {
-                version = 1,
+                version = CurrentSaveVersion,
                 gold = Gold,
+                weaponTier = WeaponTier,
+                armorTier = ArmorTier,
                 selectedSeedId = SelectedSeedId
             };
             for (int i = 0; i < ItemCatalog.AllItems.Length; i++)
@@ -364,6 +414,8 @@ namespace ProjectFrontier.Farm
             }
 
             Gold = Math.Max(0, data.gold);
+            WeaponTier = Math.Max(0, Math.Min(ForgeCatalog.MaxTier(GearSlot.Weapon), data.weaponTier));
+            ArmorTier = Math.Max(0, Math.Min(ForgeCatalog.MaxTier(GearSlot.Armor), data.armorTier));
             SelectedSeedId = ItemCatalog.GetCropForSeed(data.selectedSeedId) != null
                 ? data.selectedSeedId
                 : ItemCatalog.SeedMoonmint;

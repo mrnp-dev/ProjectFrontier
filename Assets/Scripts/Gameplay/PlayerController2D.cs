@@ -21,10 +21,33 @@ namespace ProjectFrontier
         /// <summary>When set (e.g. inside the Frontier Ruins), movement goes through it instead of <see cref="worldBoundsMin"/>/<see cref="worldBoundsMax"/>.</summary>
         public IPlayerMoveConstraint MoveConstraint { get; set; }
 
+        /// <summary>Last non-zero move direction (unit length): where attacks go without a nearby target (#22).</summary>
+        public Vector2 Facing { get; private set; } = Vector2.right;
+        /// <summary>This frame's stick/keyboard direction (zero when idle).</summary>
+        public Vector2 MoveInput { get; private set; }
+
+        private bool _hasVelocityOverride;
+        private Vector2 _velocityOverride;
+
+        /// <summary>Combat motion (dodge roll, hit knockback) replaces walking while set. Walls still apply.</summary>
+        public void SetVelocityOverride(Vector2 velocity)
+        {
+            _hasVelocityOverride = true;
+            _velocityOverride = velocity;
+        }
+
+        public void ClearVelocityOverride() => _hasVelocityOverride = false;
+
+        public void SetFacing(Vector2 dir)
+        {
+            if (dir.sqrMagnitude > 1e-4f) Facing = dir.normalized;
+        }
+
         /// <summary>Moves the player instantly (zone travel). Clears velocity so nothing carries over.</summary>
         public void Teleport(Vector2 position)
         {
             _currentVelocity = Vector2.zero;
+            _hasVelocityOverride = false;
             if (_rb != null) _rb.position = position;
             transform.position = new Vector3(position.x, position.y, transform.position.z);
             _motion?.SetMotionState(Vector2.zero, moveSpeed);
@@ -124,6 +147,9 @@ namespace ProjectFrontier
                     case HomesteadStationKind.GuildLedger:
                         FrontierGuildUI.Instance?.Open(GuildModalTab.Rank);
                         break;
+                    case HomesteadStationKind.Forge:
+                        FrontierFarmUI.Instance?.Open(FarmModalTab.Forge);
+                        break;
                     case HomesteadStationKind.RuinsGate:
                     case HomesteadStationKind.DungeonStairs:
                     case HomesteadStationKind.DungeonExit:
@@ -186,6 +212,7 @@ namespace ProjectFrontier
 
             if (loop.State != RunState.Running || loop.DialogueOpen || modalOpen)
             {
+                MoveInput = Vector2.zero;
                 _currentVelocity = Vector2.Lerp(_currentVelocity, Vector2.zero, 1f - Mathf.Exp(-14f * Time.deltaTime));
                 _motion?.SetMotionState(_currentVelocity, moveSpeed);
                 FrontierFarmManager.Instance?.UpdatePlotCursor(false, -1, -1);
@@ -195,10 +222,12 @@ namespace ProjectFrontier
             float speedMult = FrontierFarmManager.Instance != null ? FrontierFarmManager.Instance.GetMovementSpeedMultiplier() : 1f;
             float effectiveSpeed = moveSpeed * speedMult;
             Vector2 input = ReadCombinedInput();
+            MoveInput = input;
+            if (input.sqrMagnitude > 0.01f) Facing = input.normalized;
             Vector2 targetVel = input * effectiveSpeed;
             _currentVelocity = Vector2.Lerp(_currentVelocity, targetVel, 1f - Mathf.Exp(-acceleration * Time.deltaTime));
 
-            _motion?.SetMotionState(_currentVelocity, effectiveSpeed);
+            _motion?.SetMotionState(_hasVelocityOverride ? _velocityOverride : _currentVelocity, effectiveSpeed);
             UpdateNearestNpc();
             UpdateNearestStationAndPlot();
         }
@@ -208,7 +237,8 @@ namespace ProjectFrontier
             var loop = FrontierGameLoop.Instance;
             if (loop == null || loop.State != RunState.Running || loop.DialogueOpen || FrontierFarmUI.IsAnyModalOpen || FrontierGuildUI.IsAnyModalOpen) return;
 
-            Vector2 nextPos = _rb.position + _currentVelocity * Time.fixedDeltaTime;
+            Vector2 vel = _hasVelocityOverride ? _velocityOverride : _currentVelocity;
+            Vector2 nextPos = _rb.position + vel * Time.fixedDeltaTime;
             if (MoveConstraint != null)
             {
                 nextPos = MoveConstraint.Constrain(_rb.position, nextPos);
