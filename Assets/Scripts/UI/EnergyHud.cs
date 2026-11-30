@@ -28,9 +28,10 @@ public sealed class EnergyHud : MonoBehaviour
         var scaler = gameObject.AddComponent<CanvasScaler>();
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(480f, 270f);
-        gameObject.AddComponent<SafeAreaFitter>();   // #95: canvas follows Screen.safeArea; the bar is anchored top-left inside it
+        // #95: the fitter lives on a child, not the Canvas object (the Canvas drives its own RectTransform).
+        RectTransform safe = SafeAreaFitter.CreateChild(transform, "EnergySafeArea");
         Sprite solid = ProjectFrontier.PixelArtFactory.GetSolidUiSprite();
-        Image back = MakeImage("EnergyBack", transform, solid, new Color(0f, 0f, 0f, 0.55f), new Vector2(BarWidth + 2f, 8f));
+        Image back = MakeImage("EnergyBack", safe, solid, new Color(0f, 0f, 0f, 0.55f), new Vector2(BarWidth + 2f, 8f));
         _fill = MakeImage("EnergyFill", back.transform, solid, new Color(0.45f, 0.85f, 0.4f), new Vector2(BarWidth, 6f));
         _fill.rectTransform.anchoredPosition = new Vector2(1f, -1f);
         var rt = back.rectTransform;
