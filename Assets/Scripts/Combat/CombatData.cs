@@ -111,6 +111,31 @@ namespace ProjectFrontier.Combat
     }
 
     /// <summary>
+    /// Deeper floors are tougher (#70): enemy HP and damage are multiplied by a fixed, named factor per floor. Regular
+    /// enemies scale with <see cref="ForFloor"/>; the floor-3 mini-boss always uses <see cref="BossMultiplier"/>.
+    /// </summary>
+    public static class FloorScaling
+    {
+        public const float FloorOneMultiplier = 1.5f;
+        public const float FloorTwoMultiplier = 1.75f;
+        public const float FloorThreeMultiplier = 2f;
+        public const float BossMultiplier = 2f;
+
+        public static float ForFloor(int floor)
+        {
+            if (floor <= 1) return FloorOneMultiplier;
+            if (floor == 2) return FloorTwoMultiplier;
+            return FloorThreeMultiplier;
+        }
+
+        /// <summary>Scales a base stat, rounding halves away from zero and never dropping below 1.</summary>
+        public static int Scale(int baseValue, float multiplier)
+        {
+            return Math.Max(1, (int)Math.Round(baseValue * multiplier, MidpointRounding.AwayFromZero));
+        }
+    }
+
+    /// <summary>
     /// Player numbers and the gear/potion maths. Damage = weapon power × might buff × combo bonus; each hit taken is
     /// reduced by armour, never below 1.
     /// </summary>
