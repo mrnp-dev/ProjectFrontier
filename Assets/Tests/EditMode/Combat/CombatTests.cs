@@ -276,7 +276,7 @@ namespace ProjectFrontier.Combat.Tests
             // Warm up outside the measured region: one-time static init (EnemyBrain Candidates) and JIT.
             action();
             action();
-            Assert.That(action, Is.Not.AllocatingGCMemory());
+            Assert.That(() => action(), Is.Not.AllocatingGCMemory());
         }
 
         [Test]
@@ -446,7 +446,7 @@ namespace ProjectFrontier.Combat.Tests
             // Warm up outside the measured region (JIT and one-time init).
             action();
             action();
-            Assert.That(action, Is.Not.AllocatingGCMemory());
+            Assert.That(() => action(), Is.Not.AllocatingGCMemory());
         }
 
         [Test]
