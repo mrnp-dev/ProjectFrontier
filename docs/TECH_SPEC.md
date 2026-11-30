@@ -53,7 +53,7 @@ URP 2D tier assets live under `Assets/Settings/Graphics/` (`URP2D_{Low,Medium,Hi
 | `cam.allowHDR` | `false` | `false` | `true` | Follows `postProcessing` |
 | `particleDensity` | `0.25` | `0.65` | `1.0` | `0.0-1.0` |
 
-> **Lighting Budget Rule:** Use a single Global `Light2D` for day/night color grading and fake additive glow sprites for torches/lanterns/spells. Real-time point `Light2D` adds full-screen render passes that bottleneck Mali-G52/Adreno 610 GPUs—keep them off on Low and <= 2-3 active on High.
+> **Lighting Budget Rule (owner decision, #167):** Real-time 2D lights (point `Light2D`) and shadows are allowed. The Global `Light2D` stays on for day/night color grading. Low, Medium and High remain runtime switches: the table above sets which lights and post-processing each tier uses, and the Custom column lets the player change them. Lights are a per-tier budget, not a ban. Keep the number of active point lights bounded by the tier (cap <= 3 on High) and profile on the target device below before raising a cap.
 
 ---
 
@@ -125,6 +125,8 @@ Code: `Social/GossipEngine.cs` (pure C#, `ProjectFrontier.Social`), scene glue i
 ---
 
 ## 5. Low-End Android Performance & Algorithm Blueprint
+
+**Target device (owner decision, #167):** an entry-level Android phone of today, about **4 GB RAM and 64 GB storage**. This is the single device reference for performance and size work; PRD links here. There is no hard APK size cap: the release APK size is a soft target that is reported on each build, not a gate.
 
 Engineered specifically to avoid GPU fill-rate stalls, thermal throttling, and GC hitches on Mali-G52 / Adreno 610 devices:
 
