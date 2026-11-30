@@ -193,10 +193,10 @@ namespace ProjectFrontier.World.Tests
             var t = new VisibilityTracker(4, 1.5f, 2.5f);
             var sink = new Sink();
             var handles = new List<int>();
-            for (int i = 0; i < 20; i++) handles.Add(t.Register(i * 3f, 0f, 0.5f));   // x = 0..57
+            for (int i = 0; i < 20; i++) handles.Add(t.Register(i * 3f, 0f, 0.25f));   // x = 0..57
             Assert.GreaterOrEqual(t.Capacity, 20);
-            t.Evaluate(ViewAt(0f, 0f), sink);   // visible up to x = 15 + 1.5 + 0.5
-            for (int i = 0; i < 20; i++) Assert.AreEqual(i * 3f <= 17f, t.IsVisible(handles[i]), "entry " + i);
+            t.Evaluate(ViewAt(0f, 0f), sink);   // new entries start visible, so the first pass uses the exit margin: visible up to x = 15 + 2.5 + 0.25
+            for (int i = 0; i < 20; i++) Assert.AreEqual(i * 3f <= 17.75f, t.IsVisible(handles[i]), "entry " + i);
         }
 
         [Test]

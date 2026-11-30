@@ -291,12 +291,13 @@ namespace ProjectFrontier.Social.Tests
         {
             var s = new SocialState();
             s.ApplyDelta("mira", new AxisDeltas(3, 2, 1), DeltaSource.LlmTurn);
-            SocialSaveData save = s.ToSaveData(savedAtUnixMs: 2_000, cloudBaselineAt: 1_500);
+            SocialSaveData save = s.ToSaveData(savedAtUnixMs: 2_000, cloudBaselineAt: 1_500, cloudLastAttemptAt: 1_800);
             Assert.AreEqual(SocialState.CurrentSaveVersion, save.version);
 
             var back = JsonUtility.FromJson<SocialSaveData>(JsonUtility.ToJson(save));
             Assert.AreEqual(2_000, back.savedAtUnixMs);
             Assert.AreEqual(1_500, back.cloudBaselineAt);
+            Assert.AreEqual(1_800, back.cloudLastAttemptAt, "the push attempt stamp round-trips (#55)");
             var restored = new SocialState();
             restored.LoadFrom(back);
             Assert.AreEqual(3, restored.Get("mira").Trust);
@@ -305,6 +306,7 @@ namespace ProjectFrontier.Social.Tests
             var v2 = JsonUtility.FromJson<SocialSaveData>(
                 "{\"version\":2,\"day\":4,\"savedAtUnixMs\":900,\"relationships\":[{\"npcId\":\"bram\",\"trust\":7,\"affection\":1,\"respect\":2,\"state\":1}]}");
             Assert.AreEqual(0L, v2.cloudBaselineAt);
+            Assert.AreEqual(0L, v2.cloudLastAttemptAt, "pre-#55 saves load with no attempt recorded");
             var old = new SocialState();
             old.LoadFrom(v2);
             Assert.AreEqual(4, old.Day);
