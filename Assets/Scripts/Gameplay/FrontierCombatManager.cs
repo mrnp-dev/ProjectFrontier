@@ -263,7 +263,7 @@ namespace ProjectFrontier
             for (int i = 0; i < layout.EnemySpawns.Count; i++)
             {
                 EnemyDef def = EnemyRoster.PickForFloor(floor.FloorNumber, rng);
-                SpawnEnemy(def, floor.CellToWorld(layout.EnemySpawns[i]));
+                SpawnEnemy(def, floor.CellToWorld(layout.EnemySpawns[i]), floor.FloorNumber);
             }
             for (int i = 0; i < layout.LootSpawns.Count && _chestCount < MaxChests; i++)
             {
@@ -280,7 +280,7 @@ namespace ProjectFrontier
             if (layout.IsBossFloor && _dungeon.BossShell != null)
             {
                 _bossSpawn = _dungeon.BossShell.transform.position;
-                _bossBrain.Reset(EnemyRoster.MossbackWarden);
+                _bossBrain.Reset(EnemyRoster.MossbackWarden, FloorScaling.BossMultiplier, FloorScaling.BossMultiplier);
                 _warden.Reset();
                 _bossHandle = _grid.Insert(_bossSpawn, CombatLayers.Enemy, BossPayload);
             }
@@ -304,7 +304,7 @@ namespace ProjectFrontier
                 case MiniBossState.Dormant:
                     // Player left the arena (or was knocked out): the Warden settles back, fully rested. No penalty.
                     _bossFightLive = false;
-                    _bossBrain.Reset(EnemyRoster.MossbackWarden);
+                    _bossBrain.Reset(EnemyRoster.MossbackWarden, FloorScaling.BossMultiplier, FloorScaling.BossMultiplier);
                     _warden.Reset();
                     if (_dungeon.BossShell != null) _dungeon.BossShell.transform.position = _bossSpawn;
                     if (_bossHandle >= 0) _grid.Move(_bossHandle, _bossSpawn);
@@ -515,11 +515,11 @@ namespace ProjectFrontier
 
         // ------------------------------------------------------------------ enemies
 
-        private void SpawnEnemy(EnemyDef def, Vector2 pos)
+        private void SpawnEnemy(EnemyDef def, Vector2 pos, int floor)
         {
             EnemyAgent a = _enemyPool.Get();
             if (a == null) return;
-            a.Brain.Reset(def);
+            a.Brain.Reset(def, FloorScaling.ForFloor(floor), FloorScaling.ForFloor(floor));
             a.Home = pos;
             a.Velocity = a.Knock = Vector2.zero;
             a.FlashTime = 0f;
@@ -619,7 +619,7 @@ namespace ProjectFrontier
             dir = dir.sqrMagnitude > 1e-4f ? dir.normalized : Vector2.right;
             a.StrikeDir = dir;
             a.StrikeHit = false;
-            if (a.Brain.Def.Style == EnemyAttackStyle.Ranged) FireProjectile(pos + dir * 0.4f, dir, a.Brain.Def.Damage);
+            if (a.Brain.Def.Style == EnemyAttackStyle.Ranged) FireProjectile(pos + dir * 0.4f, dir, a.Brain.Damage);
         }
 
         private void StrikeContact(EnemyAgent a, Vector2 pos, EnemyDef def)
@@ -629,9 +629,9 @@ namespace ProjectFrontier
             for (int i = 0; i < n; i++)
             {
                 int payload = _grid.GetPayload(_query[i]);
-                if (payload == PlayerPayload) HurtPlayer(def.Damage, pos);
-                else if (payload == AllyPayload) HurtLyra(def.Damage, pos);
-                else if (payload == PetPayload) HurtPet(def.Damage, pos);
+                if (payload == PlayerPayload) HurtPlayer(a.Brain.Damage, pos);
+                else if (payload == AllyPayload) HurtLyra(a.Brain.Damage, pos);
+                else if (payload == PetPayload) HurtPet(a.Brain.Damage, pos);
                 a.StrikeHit = true;
             }
         }
@@ -751,9 +751,9 @@ namespace ProjectFrontier
                 for (int i = 0; i < n; i++)
                 {
                     int p = _grid.GetPayload(_query[i]);
-                    if (p == PlayerPayload) HurtPlayer(EnemyRoster.MossbackWarden.Damage, bpos);
-                    else if (p == AllyPayload) HurtLyra(EnemyRoster.MossbackWarden.Damage, bpos);
-                    else if (p == PetPayload) HurtPet(EnemyRoster.MossbackWarden.Damage, bpos);
+                    if (p == PlayerPayload) HurtPlayer(_bossBrain.Damage, bpos);
+                    else if (p == AllyPayload) HurtLyra(_bossBrain.Damage, bpos);
+                    else if (p == PetPayload) HurtPet(_bossBrain.Damage, bpos);
                 }
             }
             else if (ev == WardenEvent.VolleyFired)
@@ -761,11 +761,12 @@ namespace ProjectFrontier
                 Vector2 aim = (ppos - bpos).normalized;
                 float baseAng = Mathf.Atan2(aim.y, aim.x) * Mathf.Rad2Deg;
                 int count = _warden.CurrentVolleyCount;
+                int volleyDmg = FloorScaling.Scale(10, FloorScaling.BossMultiplier);
                 for (int i = 0; i < count; i++)
                 {
                     float ang = (baseAng + _warden.VolleyAngle(i)) * Mathf.Deg2Rad;
                     var d = new Vector2(Mathf.Cos(ang), Mathf.Sin(ang));
-                    FireProjectile(bpos + d * 0.9f, d, 10);
+                    FireProjectile(bpos + d * 0.9f, d, volleyDmg);
                 }
             }
         }
