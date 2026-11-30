@@ -18,6 +18,8 @@ public sealed class HomeScreenHud : MonoBehaviour
     private ConnectionState _shownState = (ConnectionState)(-1);
     private StartupBlockReason _shownReason = (StartupBlockReason)(-1);
     private int _shownProgress = -1;
+    private SaveSlotsPanel _slots;
+    private bool _autoStart;
     private double _lastBack = -1, _hintUntil = -1;
     private float _nextPoll;
 
@@ -40,6 +42,8 @@ public sealed class HomeScreenHud : MonoBehaviour
 
         _play = MakeButton("PlayButton", solid, new Vector2(0.5f, 0.34f), new Vector2(360f, 72f), 30f, new Color(0.30f, 0.62f, 0.55f, 0.95f), out _playLabel);
         _play.onClick.AddListener(OnPlay);
+        _slots = SaveSlotsPanel.Create(transform, SaveSlots.Active, StartRun);
+        _autoStart = SaveSlots.AutoStartAfterReload; SaveSlots.AutoStartAfterReload = false;
         Button settings = MakeButton("SettingsButton", solid, new Vector2(0.5f, 0.22f), new Vector2(360f, 60f), 22f, new Color(0.16f, 0.18f, 0.26f, 0.9f), out var sl);
         sl.text = "SETTINGS";
         settings.onClick.AddListener(() => { SynthAudioManager.Instance?.PlayUiClick(); _shell.OpenSettingsFromHome(); });
@@ -69,6 +73,7 @@ public sealed class HomeScreenHud : MonoBehaviour
 
     private void OnBack()
     {
+        if (_slots != null && _slots.Back()) { _shownProgress = -1; Refresh(force: true); return; }
         if (_shell.CloseHomeSettings()) return;
         double now = Time.unscaledTimeAsDouble;
         if (HomeScreenRules.OnBack(ref _lastBack, now) == HomeBackResult.Quit) { DoQuit(); return; }
@@ -79,6 +84,14 @@ public sealed class HomeScreenHud : MonoBehaviour
     private void OnPlay()
     {
         SynthAudioManager.Instance?.PlayUiClick();
+        var net = FrontierConnectionManager.Instance;
+        if (net != null && !net.CanStartGameplay) return;   // online-only gate: no slot screen until it passes
+        _slots.Open();
+    }
+
+    private void StartRun()
+    {
+        _slots.gameObject.SetActive(false);
         FrontierGameLoop.Instance?.StartRun();   // refuses while the startup gate has not passed
     }
 
@@ -103,13 +116,12 @@ public sealed class HomeScreenHud : MonoBehaviour
             _status.color = HomeScreenRules.CanPlay(state) ? new Color(0.65f, 0.9f, 0.7f) : new Color(1f, 0.75f, 0.5f);
             _play.interactable = HomeScreenRules.CanPlay(state);
         }
-        var day = FrontierDayCycleManager.Instance;
-        int progress = day != null && day.CurrentDay > 1 ? 1 : 0;
-        if (force || progress != _shownProgress)
+        if (force || _shownProgress < 0)
         {
-            _shownProgress = progress;
-            _playLabel.text = HomeScreenRules.PlayLabel(progress == 1);
+            int progress = SaveSlotsPanel.AnyProgressOnDisk() ? 1 : 0;   // file existence checks only on open/enable, not every poll
+            if (progress != _shownProgress) { _shownProgress = progress; _playLabel.text = HomeScreenRules.PlayLabel(progress == 1); }
         }
+        if (_autoStart && HomeScreenRules.CanPlay(state)) { _autoStart = false; StartRun(); }
     }
 
     private Button MakeButton(string name, Sprite solid, Vector2 anchor, Vector2 size, float font, Color color, out TextMeshProUGUI label)
