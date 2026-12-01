@@ -20,6 +20,7 @@ public sealed class HomeScreenHud : MonoBehaviour
     private int _shownProgress = -1;
     private SaveSlotsPanel _slots;
     private bool _autoStart;
+    private MapSelectPanel _map;
     private double _lastBack = -1, _hintUntil = -1;
     private float _nextPoll;
 
@@ -42,7 +43,8 @@ public sealed class HomeScreenHud : MonoBehaviour
 
         _play = MakeButton("PlayButton", solid, new Vector2(0.5f, 0.34f), new Vector2(360f, 72f), 30f, new Color(0.30f, 0.62f, 0.55f, 0.95f), out _playLabel);
         _play.onClick.AddListener(OnPlay);
-        _slots = SaveSlotsPanel.Create(transform, SaveSlots.Active, StartRun);
+        _slots = SaveSlotsPanel.Create(transform, SaveSlots.Active, ShowMap);
+        _map = MapSelectPanel.Create(transform, OnAreaPicked);
         _autoStart = SaveSlots.AutoStartAfterReload; SaveSlots.AutoStartAfterReload = false;
         Button settings = MakeButton("SettingsButton", solid, new Vector2(0.5f, 0.22f), new Vector2(360f, 60f), 22f, new Color(0.16f, 0.18f, 0.26f, 0.9f), out var sl);
         sl.text = "SETTINGS";
@@ -73,6 +75,7 @@ public sealed class HomeScreenHud : MonoBehaviour
 
     private void OnBack()
     {
+        if (_map != null && _map.Back()) return;
         if (_slots != null && _slots.Back()) { _shownProgress = -1; Refresh(force: true); return; }
         if (_shell.CloseHomeSettings()) return;
         double now = Time.unscaledTimeAsDouble;
@@ -87,6 +90,18 @@ public sealed class HomeScreenHud : MonoBehaviour
         var net = FrontierConnectionManager.Instance;
         if (net != null && !net.CanStartGameplay) return;   // online-only gate: no slot screen until it passes
         _slots.Open();
+    }
+
+    private void ShowMap()
+    {
+        _slots.gameObject.SetActive(false);
+        _map.Open();
+    }
+
+    private void OnAreaPicked(string id)
+    {
+        FrontierFarmManager.Instance?.SetLastArea(id);
+        StartRun();
     }
 
     private void StartRun()
@@ -122,7 +137,7 @@ public sealed class HomeScreenHud : MonoBehaviour
             int progress = SaveSlotsPanel.AnyProgressOnDisk() ? 1 : 0;   // file existence checks only on open/enable, not every poll
             if (progress != _shownProgress) { _shownProgress = progress; _playLabel.text = HomeScreenRules.PlayLabel(progress == 1); }
         }
-        if (_autoStart && HomeScreenRules.CanPlay(state)) { _autoStart = false; StartRun(); }
+        if (_autoStart && HomeScreenRules.CanPlay(state)) { _autoStart = false; ShowMap(); }
     }
 
     private Button MakeButton(string name, Sprite solid, Vector2 anchor, Vector2 size, float font, Color color, out TextMeshProUGUI label)
