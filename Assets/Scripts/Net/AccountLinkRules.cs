@@ -53,8 +53,19 @@ namespace ProjectFrontier.Net
         public static bool CloudWriteAllowed(bool signedIn, bool signedOutByUser, bool conflictPending)
             => signedIn && !signedOutByUser && !conflictPending;
 
+        /// <summary>
+        /// Slice-3 safety rule: BackupThenSwitch only proceeds when the local backup succeeded; otherwise nothing changes (KeepGuest).
+        /// Local write always precedes any cloud write; the switch never runs without a verified backup.
+        /// </summary>
+        public static ConflictAction AfterBackup(ConflictAction action, bool backupOk)
+            => action == ConflictAction.BackupThenSwitch && !backupOk ? ConflictAction.KeepGuest : action;
+
         public static string AccountLabel(bool linked) => linked ? "Signed in with Play Games" : "Guest";
         public static string ButtonLabel(bool linked) => linked ? "PLAY GAMES LINKED" : "LINK PLAY GAMES";
+
+        public const string ArmedReplaceLabel = "TAP AGAIN: REPLACE THIS PHONE'S SAVE";
+        public const string BackupFailedMessage = "Couldn't back up this phone's save, so nothing was changed.";
+        public const string SwitchUnavailableMessage = "Loading the Play Games save isn't available yet. Nothing was changed.";
 
         public static string Message(LinkOutcome o)
         {

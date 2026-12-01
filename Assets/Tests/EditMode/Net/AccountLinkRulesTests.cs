@@ -27,6 +27,21 @@ namespace ProjectFrontier.Net.Tests
             Assert.AreEqual(ConflictAction.BackupThenSwitch, AccountLinkRules.Resolve(ConflictChoice.LoadLinked, true));
         }
 
+        [Test] public void BackupFailure_FallsBackToKeepGuest()
+        {
+            Assert.AreEqual(ConflictAction.KeepGuest, AccountLinkRules.AfterBackup(ConflictAction.BackupThenSwitch, false));
+            Assert.AreEqual(ConflictAction.BackupThenSwitch, AccountLinkRules.AfterBackup(ConflictAction.BackupThenSwitch, true));
+            Assert.AreEqual(ConflictAction.AskConfirm, AccountLinkRules.AfterBackup(ConflictAction.AskConfirm, false));
+        }
+
+        [Test] public void Stub_IsNotLinked_AndNotAvailable()
+        {
+            var s = new StubPlayGamesLinker();
+            Assert.IsFalse(s.IsLinked);
+            Assert.AreEqual(LinkOutcome.NotAvailable, s.LinkAsync().Result);
+            Assert.IsFalse(s.BackupAndSwitchAsync().Result);
+        }
+
         [Test] public void CloudWrite_OnlyWhenSignedInAndNoPendingConflict()
         {
             Assert.IsTrue(AccountLinkRules.CloudWriteAllowed(true, false, false));
