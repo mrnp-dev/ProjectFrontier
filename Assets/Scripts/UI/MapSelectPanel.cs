@@ -12,12 +12,13 @@ using UnityEngine.UI;
 public sealed class MapSelectPanel : MonoBehaviour
 {
     private Action<string> _onPick;
+    private Action _onBack;
     private Button[] _buttons;
     private TextMeshProUGUI[] _labels;
 
     public bool IsOpen => gameObject.activeSelf;
 
-    public static MapSelectPanel Create(Transform parent, Action<string> onPick)
+    public static MapSelectPanel Create(Transform parent, Action<string> onPick, Action onBack = null)
     {
         var go = new GameObject("MapSelectPanel", typeof(RectTransform), typeof(Image));
         go.transform.SetParent(parent, false);
@@ -26,6 +27,7 @@ public sealed class MapSelectPanel : MonoBehaviour
         go.GetComponent<Image>().color = new Color(0.04f, 0.05f, 0.09f, 0.98f);
         var p = go.AddComponent<MapSelectPanel>();
         p._onPick = onPick;
+        p._onBack = onBack;
         p.Build();
         go.SetActive(false);
         return p;
@@ -50,6 +52,7 @@ public sealed class MapSelectPanel : MonoBehaviour
     {
         if (!IsOpen) return false;
         gameObject.SetActive(false);
+        _onBack?.Invoke();   // return to the slots screen
         return true;
     }
 

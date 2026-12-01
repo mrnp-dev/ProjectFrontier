@@ -44,7 +44,7 @@ public sealed class HomeScreenHud : MonoBehaviour
         _play = MakeButton("PlayButton", solid, new Vector2(0.5f, 0.34f), new Vector2(360f, 72f), 30f, new Color(0.30f, 0.62f, 0.55f, 0.95f), out _playLabel);
         _play.onClick.AddListener(OnPlay);
         _slots = SaveSlotsPanel.Create(transform, SaveSlots.Active, ShowMap);
-        _map = MapSelectPanel.Create(transform, OnAreaPicked);
+        _map = MapSelectPanel.Create(transform, OnAreaPicked, OnMapBack);
         _autoStart = SaveSlots.AutoStartAfterReload; SaveSlots.AutoStartAfterReload = false;
         Button settings = MakeButton("SettingsButton", solid, new Vector2(0.5f, 0.22f), new Vector2(360f, 60f), 22f, new Color(0.16f, 0.18f, 0.26f, 0.9f), out var sl);
         sl.text = "SETTINGS";
@@ -91,6 +91,8 @@ public sealed class HomeScreenHud : MonoBehaviour
         if (net != null && !net.CanStartGameplay) return;   // online-only gate: no slot screen until it passes
         _slots.Open();
     }
+
+    private void OnMapBack() { _slots.Open(); }   // Open() refreshes rows so a just-created slot shows
 
     private void ShowMap()
     {
