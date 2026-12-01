@@ -17,12 +17,35 @@ public static class PlayerAuthentication
     // sign-in finishes, whichever startup code reads it first.
     public static Task<bool> SignedIn => signedIn.Task;
 
+    // #159: set by the Pause screen's Sign out. While set, nothing signs in again on its own; the startup gate's Retry clears it.
+    // Cloud writes await SignedIn, which is completed false by SignOut, so nothing is written to the cloud until the next sign-in.
+    public static bool SignedOutByUser { get; private set; }
+
+    public static void SignOut()
+    {
+        SignedOutByUser = true;
+        var done = new TaskCompletionSource<bool>();
+        done.TrySetResult(false);
+        signedIn = done;
+        try
+        {
+            // clearCredentials: false keeps the anonymous session token, so signing in again resumes the SAME player
+            // (and therefore the same Cloud Save data). Clearing it would orphan the cloud save under a new player ID.
+            if (UnityServices.State == ServicesInitializationState.Initialized && AuthenticationService.Instance.IsSignedIn)
+                AuthenticationService.Instance.SignOut(false);
+        }
+        catch (Exception e) { Debug.LogWarning($"Sign out failed: {e.Message}"); }
+    }
+
+    public static void ClearSignedOut() => SignedOutByUser = false;
+
     // A new task for each Play session, ahead of every BeforeSceneLoad
     // callback, including when domain reload is off.
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetForPlaySession()
     {
         signedIn = new TaskCompletionSource<bool>();
+        SignedOutByUser = false;
     }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -37,6 +60,7 @@ public static class PlayerAuthentication
     // Returns the existing result when already signed in.
     public static async Task<bool> RetrySignInAsync()
     {
+        SignedOutByUser = false;
         var current = signedIn;
         if (current.Task.IsCompleted && current.Task.Result) return true;
         if (!current.Task.IsCompleted) return await current.Task;
