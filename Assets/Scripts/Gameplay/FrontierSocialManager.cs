@@ -20,6 +20,7 @@ namespace ProjectFrontier
     {
         public static FrontierSocialManager Instance { get; private set; }
 
+        private int _slot = 1;   // slot this manager loaded with (#148); never changes after Awake
         public const string CloudKey = "social";
         public const string LocalFileName = "frontier_social.json";
 
@@ -69,7 +70,8 @@ namespace ProjectFrontier
                 return;
             }
             Instance = this;
-            _localPath = Path.Combine(Application.persistentDataPath, LocalFileName);
+            _slot = SaveSlots.Active;
+            _localPath = Path.Combine(Application.persistentDataPath, SaveSlots.LocalFile(LocalFileName, _slot));
             SocialSaveData local = ReadLocal();
             State.LoadFrom(local);
             _localSavedAt = local?.savedAtUnixMs ?? 0;
@@ -240,8 +242,8 @@ namespace ProjectFrontier
 
         private CloudSyncGate<SocialSaveData> CreateCloudGate(long startupLocalSavedAt, long startupBaselineAt, long startupLastAttemptAt) =>
             new CloudSyncGate<SocialSaveData>("Social",
-                () => PlayerSave.TryLoadAsync<SocialSaveData>(CloudKey),
-                data => PlayerSave.SaveAsync(CloudKey, data),
+                () => PlayerSave.TryLoadAsync<SocialSaveData>(SaveSlots.CloudKey(CloudKey, _slot)),
+                data => PlayerSave.SaveAsync(SaveSlots.CloudKey(CloudKey, _slot), data),
                 () => State.ToSaveData(_localSavedAt, _cloudBaselineAt, _cloudLastAttemptAt),
                 data => data.savedAtUnixMs,
                 AdoptCloud,

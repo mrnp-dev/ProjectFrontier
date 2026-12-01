@@ -17,6 +17,7 @@ namespace ProjectFrontier
     {
         public static FrontierFarmManager Instance { get; private set; }
 
+        private int _slot = 1;   // slot this manager loaded with (#148); never changes after Awake
         public const string CloudKey = "farm";
         public const string LocalFileName = "frontier_farm.json";
 
@@ -111,7 +112,8 @@ namespace ProjectFrontier
             Inventory = new InventoryState(seedStarterKit: true);
             Pet = new PetState();
 
-            _localPath = Path.Combine(Application.persistentDataPath, LocalFileName);
+            _slot = SaveSlots.Active;
+            _localPath = Path.Combine(Application.persistentDataPath, SaveSlots.LocalFile(LocalFileName, _slot));
             FarmSaveData local = ReadLocal();
             if (local != null)
             {
@@ -875,8 +877,8 @@ namespace ProjectFrontier
 
         private CloudSyncGate<FarmSaveData> CreateCloudGate(long startupLocalSavedAt, long startupBaselineAt, long startupLastAttemptAt) =>
             new CloudSyncGate<FarmSaveData>("Farm",
-                () => PlayerSave.TryLoadAsync<FarmSaveData>(CloudKey),
-                data => PlayerSave.SaveAsync(CloudKey, data),
+                () => PlayerSave.TryLoadAsync<FarmSaveData>(SaveSlots.CloudKey(CloudKey, _slot)),
+                data => PlayerSave.SaveAsync(SaveSlots.CloudKey(CloudKey, _slot), data),
                 () => BuildSnapshot(_localSavedAt),
                 data => data.savedAtUnixMs,
                 AdoptCloud,

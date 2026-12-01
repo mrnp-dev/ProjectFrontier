@@ -42,6 +42,24 @@ public static class PlayerSave
         }
     }
 
+    // Deletes a key (#148 slot delete). False when not signed in or the call failed; a missing key counts as success.
+    public static async Task<bool> DeleteAsync(string key)
+    {
+        try
+        {
+            if (!await PlayerAuthentication.SignedIn) return false;
+            await CloudSaveService.Instance.Data.Player.DeleteAsync(key);
+            ConnectionReports.Success(ConnectionSource.CloudSave);
+            return true;
+        }
+        catch (Exception e)
+        {
+            ReportFailure(e);
+            Debug.LogWarning($"Cloud Save delete failed: {e.Message}");
+            return false;
+        }
+    }
+
     // Loads the slot, or `fallback` when there is no save yet, the player is
     // not signed in, or the load failed.
     public static Task<T> LoadAsync<T>(T fallback = default) => LoadAsync(SlotKey, fallback);

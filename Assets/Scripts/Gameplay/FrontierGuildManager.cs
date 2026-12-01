@@ -21,6 +21,7 @@ namespace ProjectFrontier
     {
         public static FrontierGuildManager Instance { get; private set; }
 
+        private int _slot = 1;   // slot this manager loaded with (#148); never changes after Awake
         public const string CloudKey = "guild";
         public const string LocalFileName = "frontier_guild.json";
 
@@ -73,7 +74,8 @@ namespace ProjectFrontier
             _lifetime = new CancellationTokenSource();
 
             State = new GuildState(initialDay: CurrentDay);
-            _localPath = Path.Combine(Application.persistentDataPath, LocalFileName);
+            _slot = SaveSlots.Active;
+            _localPath = Path.Combine(Application.persistentDataPath, SaveSlots.LocalFile(LocalFileName, _slot));
             GuildSaveData local = ReadLocal();
             if (local != null)
             {
@@ -436,8 +438,8 @@ namespace ProjectFrontier
 
         private CloudSyncGate<GuildSaveData> CreateCloudGate(long startupLocalSavedAt, long startupBaselineAt, long startupLastAttemptAt) =>
             new CloudSyncGate<GuildSaveData>("Guild",
-                () => PlayerSave.TryLoadAsync<GuildSaveData>(CloudKey),
-                data => PlayerSave.SaveAsync(CloudKey, data),
+                () => PlayerSave.TryLoadAsync<GuildSaveData>(SaveSlots.CloudKey(CloudKey, _slot)),
+                data => PlayerSave.SaveAsync(SaveSlots.CloudKey(CloudKey, _slot), data),
                 () => State.ToSaveData(_localSavedAt, _cloudBaselineAt, _cloudLastAttemptAt),
                 data => data.savedAtUnixMs,
                 AdoptCloud,

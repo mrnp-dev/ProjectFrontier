@@ -7,11 +7,22 @@ namespace ProjectFrontier.Net.Tests
     {
         [TestCase(ConnectionState.Online, true), TestCase(ConnectionState.Degraded, true),
          TestCase(ConnectionState.Checking, false), TestCase(ConnectionState.Blocked, false), TestCase(ConnectionState.Reconnecting, false)]
-        public void CanPlay_MatchesTheStartupGate(ConnectionState s, bool expected)
+        public void CanPlay_PerState(ConnectionState s, bool expected) => Assert.AreEqual(expected, HomeScreenRules.CanPlay(s));
+
+        [Test] public void CanPlay_AgreesWithTheRealMonitorGate()
         {
-            Assert.AreEqual(expected, HomeScreenRules.CanPlay(s));
-            // Home must never be more permissive than the gate itself.
+            // Home must never be more permissive (or stricter) than the startup gate itself.
             var m = new ConnectionMonitor(() => 0);
+            m.BeginStartupCheck();
+            Assert.AreEqual(m.CanStartGameplay, HomeScreenRules.CanPlay(m.State));
+            m.CompleteStartupCheck(StartupBlockReason.None);
+            Assert.IsTrue(m.CanStartGameplay);
+            Assert.AreEqual(m.CanStartGameplay, HomeScreenRules.CanPlay(m.State));
+            var blocked = new ConnectionMonitor(() => 0);
+            blocked.BeginStartupCheck();
+            blocked.CompleteStartupCheck(StartupBlockReason.NoInternet);
+            Assert.IsFalse(blocked.CanStartGameplay);
+            Assert.AreEqual(blocked.CanStartGameplay, HomeScreenRules.CanPlay(blocked.State));
         }
 
         [Test] public void Status_CoversEveryState()
