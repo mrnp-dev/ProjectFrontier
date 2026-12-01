@@ -12,8 +12,20 @@ namespace ProjectFrontier.Farm.Tests
 
         [Test] public void Color_ChangesAtThresholds()
         {
-            Assert.AreNotEqual(StatusHudMath.HpColor(0.1f), StatusHudMath.HpColor(0.4f));
-            Assert.AreNotEqual(StatusHudMath.HpColor(0.4f), StatusHudMath.HpColor(0.9f));
+            var low = StatusHudMath.HpColor(0.1f);
+            var mid = StatusHudMath.HpColor(0.4f);
+            var healthy = StatusHudMath.HpColor(0.9f);
+            var atHalf = StatusHudMath.HpColor(0.5f);
+
+            Assert.AreNotEqual(low, mid);
+            Assert.AreNotEqual(mid, healthy);
+            Assert.AreNotEqual(low, healthy);
+
+            // Healthy (>= 50%) HP must read as green, not pink-red.
+            Assert.Greater(healthy.g, healthy.r);
+            Assert.Greater(healthy.g, healthy.b);
+            Assert.Greater(atHalf.g, atHalf.r);
+            Assert.Greater(atHalf.g, atHalf.b);
         }
 
         [TestCase(12, 20, "HP 12/20"), TestCase(30, 20, "HP 20/20"), TestCase(-1, 20, "HP 0/20"), TestCase(5, 0, "HP 1/1")]
