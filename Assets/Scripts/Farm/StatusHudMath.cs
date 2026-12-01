@@ -16,7 +16,7 @@ namespace ProjectFrontier.Farm
         {
             if (fraction < 0.25f) return new Color(0.9f, 0.3f, 0.3f);
             if (fraction < 0.5f) return new Color(0.95f, 0.75f, 0.3f);
-            return new Color(0.85f, 0.35f, 0.4f);
+            return new Color(0.35f, 0.85f, 0.4f);
         }
 
         /// <summary>"HP 12/20", values clamped to 0..max. Call only when HP changed.</summary>
