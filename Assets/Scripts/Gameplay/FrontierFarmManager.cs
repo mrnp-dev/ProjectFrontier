@@ -165,6 +165,7 @@ namespace ProjectFrontier
             Pet.Changed += HandlePetChanged;
             Energy.BecameTired += HandleBecameTired;
             EnergyHud.Create(transform, Energy);
+            StatusHud.Create(transform);
             ToolbarHud.Create(transform, Inventory.Toolbar);
             Pet.CatchUpDays(CurrentDay);
 
