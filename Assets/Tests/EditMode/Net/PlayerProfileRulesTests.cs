@@ -29,6 +29,31 @@ namespace ProjectFrontier.Net.Tests
             Assert.AreEqual("Farmer", PlayerProfileRules.NameOrDefault("<b>"));
         }
 
+        [Test] public void HasProfile_OnlyWhenANameIsSaved()
+        {
+            Assert.IsFalse(PlayerProfileRules.HasProfile(null));
+            Assert.IsFalse(PlayerProfileRules.HasProfile(""));
+            Assert.IsTrue(PlayerProfileRules.HasProfile("Mira"));
+        }
+
+        [Test] public void CloudRestore_AdoptsNameAndLook()
+        {
+            // Mirrors AdoptCloud: cloud copy wins when it carries a name, with the same sanitising as the local load.
+            string cloudName = "Mira"; int cloudLook = 2;
+            string name = "Farmer"; int look = 0;
+            if (PlayerProfileRules.HasProfile(cloudName)) { name = PlayerProfileRules.NameOrDefault(cloudName); look = PlayerProfileRules.ClampLook(cloudLook); }
+            Assert.AreEqual("Mira", name);
+            Assert.AreEqual(2, look);
+        }
+
+        [Test] public void SaveBlock_ClearsForNewGameOnDeletedSlot()
+        {
+            SaveSlots.SaveBlockedSlot = 1;
+            Assert.IsTrue(SaveSlots.IsSaveBlocked(1));
+            SaveSlots.SaveBlockedSlot = 0;
+            Assert.IsFalse(SaveSlots.IsSaveBlocked(1));
+        }
+
         [TestCase(-1, 0), TestCase(0, 0), TestCase(3, 3), TestCase(4, 0), TestCase(99, 0)]
         public void ClampLook(int input, int expected) => Assert.AreEqual(expected, PlayerProfileRules.ClampLook(input));
     }

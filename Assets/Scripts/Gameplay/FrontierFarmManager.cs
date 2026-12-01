@@ -60,6 +60,7 @@ namespace ProjectFrontier
         {
             PlayerName = PlayerProfileRules.NameOrDefault(name);
             PlayerLook = PlayerProfileRules.ClampLook(look);
+            SaveSlots.SaveBlockedSlot = 0;   // a NEW GAME on a just-deleted slot must be able to save
             SaveNow(forceCloud: false);
         }
         /// <summary>Raid key whose aftermath coins are already in this farm's save (#75).</summary>
@@ -956,6 +957,11 @@ namespace ProjectFrontier
             Grid.LoadFromSaveData(cloud.plots);
             Grid.CatchUpAll(CurrentDay, NowUnixMs);
             RefreshAllPlotVisuals();
+            if (PlayerProfileRules.HasProfile(cloud.playerName))   // restore keeps name/look (#149); old cloud copies keep the current ones
+            {
+                PlayerName = PlayerProfileRules.NameOrDefault(cloud.playerName);
+                PlayerLook = PlayerProfileRules.ClampLook(cloud.look);
+            }
             cloud.cloudBaselineAt = cloud.savedAtUnixMs;   // adopted: the cloud copy is now our baseline (#33)
             cloud.cloudLastAttemptAt = 0;                  // ...and supersedes any unacknowledged push (#55)
             _cloudBaselineAt = cloud.savedAtUnixMs;

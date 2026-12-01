@@ -51,6 +51,9 @@ namespace ProjectFrontier.Net
         /// <summary>Name to show/store: valid trimmed names pass through, anything else (old saves: null) becomes the default.</summary>
         public static string NameOrDefault(string saved) => IsValid(saved) ? Trim(saved) : DefaultName;
 
+        /// <summary>True when a saved/cloud name is present (cloud restore should adopt it); old copies without one are not.</summary>
+        public static bool HasProfile(string saved) => !string.IsNullOrEmpty(saved);
+
         public static int ClampLook(int look) => look < 0 || look >= LookCount ? 0 : look;
     }
 }
