@@ -166,6 +166,7 @@ namespace ProjectFrontier
             Energy.BecameTired += HandleBecameTired;
             EnergyHud.Create(transform, Energy);
             StatusHud.Create(transform);
+            IntroHintsHud.Create(transform, SaveSlots.Active);
             ToolbarHud.Create(transform, Inventory.Toolbar);
             Pet.CatchUpDays(CurrentDay);
 
