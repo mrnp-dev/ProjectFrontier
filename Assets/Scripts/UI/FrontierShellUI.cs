@@ -334,6 +334,7 @@ namespace ProjectFrontier
             }
             if (_signOutReset != null) StopCoroutine(_signOutReset);
             PlayerAuthentication.SignOut();
+            _ = FrontierConnectionManager.Instance?.RunStartupCheckAsync();   // flag is set: gate resolves to SignedOut, so PLAY stays blocked until Retry
             FrontierGameLoop.Instance?.ReturnToTitle();
         }
 

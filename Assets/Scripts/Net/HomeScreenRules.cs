@@ -15,6 +15,7 @@ namespace ProjectFrontier.Net
         public const string StatusReconnecting = "Reconnecting...";
         public const string StatusNoInternet = "Offline: connect to the internet to play";
         public const string StatusSignInFailed = "Can't reach the game servers";
+        public const string StatusSignedOut = "Signed out";
         public const string StatusAiUnreachable = "Can't reach the villagers";
         public const string QuitHint = "Press back again to quit";
         /// <summary>Two back presses within this many seconds quit.</summary>
@@ -36,6 +37,7 @@ namespace ProjectFrontier.Net
                     {
                         case StartupBlockReason.NoInternet: return StatusNoInternet;
                         case StartupBlockReason.AiUnreachable: return StatusAiUnreachable;
+                        case StartupBlockReason.SignedOut: return StatusSignedOut;
                         default: return StatusSignInFailed;
                     }
                 default: return StatusChecking;

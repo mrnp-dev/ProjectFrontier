@@ -35,6 +35,7 @@ namespace ProjectFrontier.Net.Tests
 
         [Test] public void Status_BlockedShowsTheReason()
         {
+            Assert.AreEqual("Signed out", HomeScreenRules.Status(ConnectionState.Blocked, StartupBlockReason.SignedOut));
             Assert.AreEqual(HomeScreenRules.StatusNoInternet, HomeScreenRules.Status(ConnectionState.Blocked, StartupBlockReason.NoInternet));
             Assert.AreEqual(HomeScreenRules.StatusSignInFailed, HomeScreenRules.Status(ConnectionState.Blocked, StartupBlockReason.SignInFailed));
             Assert.AreEqual(HomeScreenRules.StatusAiUnreachable, HomeScreenRules.Status(ConnectionState.Blocked, StartupBlockReason.AiUnreachable));
