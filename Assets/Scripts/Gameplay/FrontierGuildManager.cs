@@ -426,6 +426,7 @@ namespace ProjectFrontier
         /// </summary>
         public void SaveNow(bool forceCloud)
         {
+            if (SaveSlots.IsSaveBlocked(_slot)) return;   // slot was just deleted (#148)
             if (State == null || string.IsNullOrEmpty(_localPath)) return;
             GuildSaveData snapshot = State.ToSaveData(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), _cloudBaselineAt, _cloudLastAttemptAt);
             bool written = WriteLocal(snapshot);

@@ -92,6 +92,7 @@ public sealed class HomeScreenHud : MonoBehaviour
     private void StartRun()
     {
         _slots.gameObject.SetActive(false);
+        SaveSlots.SaveBlockedSlot = 0;
         FrontierGameLoop.Instance?.StartRun();   // refuses while the startup gate has not passed
     }
 

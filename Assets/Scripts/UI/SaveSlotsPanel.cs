@@ -35,6 +35,8 @@ public sealed class SaveSlotsPanel : MonoBehaviour
     private TextMeshProUGUI _confirmText, _message;
     private int _pendingDelete;
     private bool _busy;
+    private CharacterCreationPanel _creation;
+    private int _creatingSlot;
 
     public bool IsOpen => gameObject.activeSelf;
 
@@ -48,6 +50,7 @@ public sealed class SaveSlotsPanel : MonoBehaviour
         var p = go.AddComponent<SaveSlotsPanel>();
         p._loadedSlot = loadedSlot; p._onStartLoaded = startLoaded;
         p.Build();
+        p._creation = CharacterCreationPanel.Create(parent, p.OnCreated);
         go.SetActive(false);
         return p;
     }
@@ -67,6 +70,7 @@ public sealed class SaveSlotsPanel : MonoBehaviour
     /// <summary>Back: closes the confirm step first, then the panel. Returns false when nothing was open.</summary>
     public bool Back()
     {
+        if (_creation != null && _creation.Back()) return true;
         if (!IsOpen) return false;
         if (_busy) return true;
         if (_confirm.activeSelf) _confirm.SetActive(false); else gameObject.SetActive(false);
@@ -133,7 +137,22 @@ public sealed class SaveSlotsPanel : MonoBehaviour
     {
         if (_busy) return;
         SynthAudioManager.Instance?.PlayUiClick();
+        if (!_exists[slot - 1]) { _creatingSlot = slot; _creation.Open(); return; }   // NEW GAME: character creation first (#149)
         if (!SaveSlots.NeedsReload(_loadedSlot, slot)) { _onStartLoaded?.Invoke(); return; }
+        SwitchTo(slot);
+    }
+
+    private void OnCreated(string name, int look)
+    {
+        int slot = _creatingSlot;
+        _creation.Close();
+        if (!SaveSlots.NeedsReload(_loadedSlot, slot))
+        {
+            FrontierFarmManager.Instance?.SetProfile(name, look);   // loaded slot is empty: apply to the live farm and save
+            _onStartLoaded?.Invoke();
+            return;
+        }
+        SaveSlots.PendingName = name; SaveSlots.PendingLook = look;   // read once by the next Farm Awake
         SwitchTo(slot);
     }
 
@@ -161,13 +180,15 @@ public sealed class SaveSlotsPanel : MonoBehaviour
         _busy = true;
         _confirm.SetActive(false);
         int slot = _pendingDelete;
+        if (slot == _loadedSlot) SaveSlots.SaveBlockedSlot = slot;   // pause/quit must not re-save the slot being deleted
         _message.text = "Deleting...";
         bool ok = true;
         for (int i = 0; i < BaseKeys.Length && ok; i++)
             ok = await PlayerSave.DeleteAsync(SaveSlots.CloudKey(BaseKeys[i], slot));
         if (!ok)
         {
-            _message.text = "Couldn't reach the servers. Nothing was deleted.";   // cloud kept: local copy stays too
+            if (SaveSlots.SaveBlockedSlot == slot) SaveSlots.SaveBlockedSlot = 0;
+            _message.text = "Couldn't reach the servers. Delete didn't finish: try again.";   // local files kept; some cloud keys may already be gone
             _busy = false;
             return;
         }

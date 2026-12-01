@@ -50,6 +50,18 @@ namespace ProjectFrontier
         public InventoryState Inventory { get; private set; }
         /// <summary>Energy bar state (#69).</summary>
         public EnergyState Energy { get; } = new EnergyState();
+
+        /// <summary>Character creation (#149): name and placeholder look, saved as optional farm save fields.</summary>
+        public string PlayerName { get; private set; } = PlayerProfileRules.DefaultName;
+        public int PlayerLook { get; private set; }
+
+        /// <summary>Applies creation results to the loaded slot and saves.</summary>
+        public void SetProfile(string name, int look)
+        {
+            PlayerName = PlayerProfileRules.NameOrDefault(name);
+            PlayerLook = PlayerProfileRules.ClampLook(look);
+            SaveNow(forceCloud: false);
+        }
         /// <summary>Raid key whose aftermath coins are already in this farm's save (#75).</summary>
         public int LastRaidAftermathKey { get; private set; }
 
@@ -120,12 +132,20 @@ namespace ProjectFrontier
                 Inventory.LoadFrom(local.inventory);
                 Energy.LoadFrom(local.energy);   // old saves: -1 = full
                 LastRaidAftermathKey = Math.Max(0, local.lastRaidAftermathKey);
+                PlayerName = PlayerProfileRules.NameOrDefault(local.playerName);
+                PlayerLook = PlayerProfileRules.ClampLook(local.look);
                 Pet.LoadFrom(local.pet);
                 Grid.LoadFromSaveData(local.plots);
                 _localSavedAt = local.savedAtUnixMs;
                 _cloudBaselineAt = Math.Max(0L, local.cloudBaselineAt);   // v1 saves: 0 = never synced (#33)
                 _cloudLastAttemptAt = Math.Max(0L, local.cloudLastAttemptAt);   // pre-#55 saves: 0 = no attempt recorded
             }
+            if (local == null && SaveSlots.PendingName != null)   // NEW GAME picked on a slot that needed a reload (#149)
+            {
+                PlayerName = PlayerProfileRules.NameOrDefault(SaveSlots.PendingName);
+                PlayerLook = PlayerProfileRules.ClampLook(SaveSlots.PendingLook);
+            }
+            SaveSlots.PendingName = null;
             _cloud = CreateCloudGate(_localSavedAt, _cloudBaselineAt, _cloudLastAttemptAt);
 
             Grid.PlotChanged += HandlePlotChanged;
@@ -843,6 +863,7 @@ namespace ProjectFrontier
         /// </summary>
         public void SaveNow(bool forceCloud)
         {
+            if (SaveSlots.IsSaveBlocked(_slot)) return;   // slot was just deleted (#148)
             if (Grid == null || Inventory == null) return;
             FarmSaveData snapshot = BuildSnapshot(NowUnixMs);
             bool written = WriteLocal(snapshot);
@@ -864,6 +885,8 @@ namespace ProjectFrontier
                 lastDay = CurrentDay,
                 energy = Energy.Current,
                 lastRaidAftermathKey = LastRaidAftermathKey,
+                playerName = PlayerName,
+                look = PlayerLook,
                 inventory = Inventory.ToSaveData(),
                 pet = Pet.ToSaveData()
             };

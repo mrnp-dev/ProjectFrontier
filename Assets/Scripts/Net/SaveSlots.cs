@@ -19,6 +19,14 @@ namespace ProjectFrontier.Net
         /// <summary>Set by the slot screen before a reload so Home starts the run as soon as the gate passes.</summary>
         public static bool AutoStartAfterReload;
 
+        /// <summary>Character creation result waiting for the next Farm Awake when the slot has to be reloaded (#149). Consumed once.</summary>
+        public static string PendingName;
+        public static int PendingLook;
+
+        /// <summary>Slot whose saves must not be written (it was just deleted, #148 review). 0 = none. Cleared when a run starts.</summary>
+        public static int SaveBlockedSlot;
+        public static bool IsSaveBlocked(int slot) => SaveBlockedSlot != 0 && SaveBlockedSlot == Clamp(slot);
+
         public static int Clamp(int slot) => slot < 1 ? 1 : (slot > Count ? Count : slot);
 
         /// <summary>"frontier_farm.json" -> slot 1 unchanged, slot 2 "frontier_farm_slot2.json".</summary>
