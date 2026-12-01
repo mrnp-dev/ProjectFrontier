@@ -55,6 +55,9 @@ namespace ProjectFrontier
         public FarmModalTab ActiveTab { get; private set; } = FarmModalTab.Bag;
 
         private readonly List<GameObject> _spawnedRows = new List<GameObject>(16);
+        private readonly List<InventoryIconSlot> _ownedSlots = new List<InventoryIconSlot>(16);
+        private Dictionary<string, Sprite> _iconCache;
+        private string _selectedBagItemId;
         private float _buffRefreshTimer;
         private float _toastTimer;
         private bool _wired;
@@ -323,48 +326,135 @@ namespace ProjectFrontier
 
         private void BuildBagRows(FrontierFarmManager mgr, InventoryState inv)
         {
-            bool anyItem = false;
-            for (int i = 0; i < ItemCatalog.AllItems.Length; i++)
-            {
-                ItemDef item = ItemCatalog.AllItems[i];
-                int count = inv.GetCount(item.Id);
-                if (count <= 0) continue;
-                anyItem = true;
-
-                string left = $"{item.DisplayName.ToUpperInvariant()} x{count}";
-                string sub = item.Description;
-                if (item.Category == ItemCategory.Seed)
-                {
-                    bool equipped = inv.SelectedSeedId == item.Id;
-                    AddActionRow(left, sub, equipped ? "EQUIPPED" : "EQUIP", !equipped,
-                        equipped ? FrontierPalette.FrontierTeal : FrontierPalette.ElderIndigo,
-                        () => { inv.SelectSeed(item.Id); SynthAudioManager.Instance?.PlayUiClick(); });
-                }
-                else if (item.Category == ItemCategory.Potion)
-                {
-                    string id = item.Id;
-                    AddActionRow(left, sub, "DRINK", true, FrontierPalette.HearthGold,
-                        () => { mgr.UsePotion(id, out string msg); ShowFeedbackToast(msg); });
-                }
-                else if (item.Category == ItemCategory.Herb)
-                {
-                    string id = item.Id;
-                    AddActionRow(left, sub, "EAT", true, FrontierPalette.HearthGold,
-                        () => { mgr.EatItem(id, out string msg); ShowFeedbackToast(msg); });
-                }
-                else if (item.Category == ItemCategory.Material)
-                {
-                    AddActionRow(left, $"{sub} (SELL {item.SellPrice}G AT BRAM'S)", "LOOT", false, FrontierPalette.ForgeSoot, null);
-                }
-                else
-                {
-                    AddActionRow(left, $"{sub} (SELL {item.SellPrice}G AT PIP'S)", "HERB", false, FrontierPalette.ForgeSoot, null);
-                }
-            }
-
-            if (!anyItem)
+            // Icon grid (#97): data-driven slots in catalog order, then the selected item's detail row.
+            ItemIconLookup.CollectOwned(inv, _ownedSlots);
+            if (_ownedSlots.Count == 0)
             {
                 AddInfoRow("Your satchel is empty. Visit Pip's Herb Stall in the SE square to buy seeds!");
+                return;
+            }
+
+            _selectedBagItemId = ItemIconLookup.ResolveSelection(_selectedBagItemId, _ownedSlots, inv.SelectedSeedId);
+
+            BuildBagIconGrid();
+
+            ItemDef selected = ItemCatalog.GetItem(_selectedBagItemId);
+            if (selected != null) AddBagItemRow(mgr, inv, selected, inv.GetCount(selected.Id));
+        }
+
+        private void BuildBagIconGrid()
+        {
+            var gridGo = new GameObject("BagIconGrid", typeof(RectTransform), typeof(GridLayoutGroup), typeof(LayoutElement));
+            gridGo.transform.SetParent(contentContainer, false);
+            var gridRt = gridGo.GetComponent<RectTransform>();
+            gridRt.anchorMin = new Vector2(0f, 1f);
+            gridRt.anchorMax = new Vector2(1f, 1f);
+            gridRt.pivot = new Vector2(0.5f, 1f);
+            gridRt.anchoredPosition = Vector2.zero;
+            gridRt.sizeDelta = Vector2.zero;
+
+            var grid = gridGo.GetComponent<GridLayoutGroup>();
+            grid.cellSize = new Vector2(76f, 76f);   // touch-friendly slots
+            grid.spacing = new Vector2(8f, 8f);
+            grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
+            grid.constraintCount = 4;
+            grid.childAlignment = TextAnchor.UpperLeft;
+
+            int rowCount = (_ownedSlots.Count + 3) / 4;
+            var le = gridGo.GetComponent<LayoutElement>();
+            le.flexibleWidth = 1f;
+            le.preferredHeight = rowCount * 76f + (rowCount - 1) * 8f;
+
+            _spawnedRows.Add(gridGo);
+
+            for (int i = 0; i < _ownedSlots.Count; i++)
+            {
+                InventoryIconSlot slot = _ownedSlots[i];
+                ItemDef item = ItemCatalog.GetItem(slot.ItemId);
+                if (item != null) CreateBagIconSlot(gridGo.transform, i, slot, item);
+            }
+        }
+
+        private void CreateBagIconSlot(Transform gridTransform, int index, InventoryIconSlot slot, ItemDef item)
+        {
+            bool selected = slot.ItemId == _selectedBagItemId;
+
+            var slotGo = new GameObject("Slot_" + index, typeof(RectTransform), typeof(Image), typeof(Button));
+            slotGo.transform.SetParent(gridTransform, false);
+
+            // The slot frame doubles as the selection outline (gold when selected).
+            var frame = slotGo.GetComponent<Image>();
+            frame.sprite = solidSprite;
+            frame.color = selected ? FrontierPalette.HearthGold : FrontierPalette.InkDark;
+            frame.raycastTarget = true;
+
+            string id = slot.ItemId;
+            var btn = slotGo.GetComponent<Button>();
+            btn.targetGraphic = frame;
+            btn.onClick.AddListener(() =>
+            {
+                _selectedBagItemId = id;
+                SynthAudioManager.Instance?.PlayUiClick();
+                RefreshModal();
+            });
+
+            var iconGo = new GameObject("Icon", typeof(RectTransform), typeof(Image));
+            iconGo.transform.SetParent(slotGo.transform, false);
+            var icon = iconGo.GetComponent<Image>();
+            icon.sprite = IconFor(item);
+            icon.preserveAspect = true;
+            icon.raycastTarget = false;
+            Stretch(iconGo.GetComponent<RectTransform>(), 3f, 3f);
+
+            var countTmp = CreateTmp(slotGo.transform, "Count", "x" + slot.Count, 14f, FrontierPalette.CreamParchment, TextAlignmentOptions.BottomRight);
+            countTmp.textWrappingMode = TextWrappingModes.NoWrap;
+            Stretch(countTmp.rectTransform, 4f, 2f);
+        }
+
+        private Sprite IconFor(ItemDef item)
+        {
+            string key = ItemIconLookup.ArtKeyFor(item);
+            if (string.IsNullOrEmpty(key)) key = "missing";
+            if (_iconCache == null) _iconCache = new Dictionary<string, Sprite>(16);
+            if (_iconCache.TryGetValue(key, out Sprite cached) && cached != null) return cached;
+
+            Sprite sprite = Resources.Load<Sprite>("Icons/Items/" + key);
+            if (sprite == null && item != null)
+                sprite = PixelArtFactory.GetItemPlaceholderSprite(ItemIconLookup.FallbackKeyFor(item.Category));
+            _iconCache[key] = sprite;
+            return sprite;
+        }
+
+        private void AddBagItemRow(FrontierFarmManager mgr, InventoryState inv, ItemDef item, int count)
+        {
+            string left = $"{item.DisplayName.ToUpperInvariant()} x{count}";
+            string sub = item.Description;
+            if (item.Category == ItemCategory.Seed)
+            {
+                bool equipped = inv.SelectedSeedId == item.Id;
+                AddActionRow(left, sub, equipped ? "EQUIPPED" : "EQUIP", !equipped,
+                    equipped ? FrontierPalette.FrontierTeal : FrontierPalette.ElderIndigo,
+                    () => { inv.SelectSeed(item.Id); SynthAudioManager.Instance?.PlayUiClick(); });
+            }
+            else if (item.Category == ItemCategory.Potion)
+            {
+                string id = item.Id;
+                AddActionRow(left, sub, "DRINK", true, FrontierPalette.HearthGold,
+                    () => { mgr.UsePotion(id, out string msg); ShowFeedbackToast(msg); });
+            }
+            else if (item.Category == ItemCategory.Herb)
+            {
+                string id = item.Id;
+                AddActionRow(left, sub, "EAT", true, FrontierPalette.HearthGold,
+                    () => { mgr.EatItem(id, out string msg); ShowFeedbackToast(msg); });
+            }
+            else if (item.Category == ItemCategory.Material)
+            {
+                AddActionRow(left, $"{sub} (SELL {item.SellPrice}G AT BRAM'S)", "LOOT", false, FrontierPalette.ForgeSoot, null);
+            }
+            else
+            {
+                AddActionRow(left, $"{sub} (SELL {item.SellPrice}G AT PIP'S)", "HERB", false, FrontierPalette.ForgeSoot, null);
             }
         }
 

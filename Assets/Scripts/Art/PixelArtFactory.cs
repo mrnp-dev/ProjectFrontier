@@ -69,6 +69,33 @@ namespace ProjectFrontier
             }, ppu: 16f);
         }
 
+        /// <summary>
+        /// 16x16 rounded-square Bag icon used until real item art exists (#97). Tinted per category
+        /// fallback key so seed/herb/potion/material slots read apart. Cached by key.
+        /// </summary>
+        public static Sprite GetItemPlaceholderSprite(string fallbackKey)
+        {
+            string key = string.IsNullOrEmpty(fallbackKey) ? "placeholder_material" : fallbackKey;
+            Color fill = key switch
+            {
+                "placeholder_seed" => FrontierPalette.MeadowMoss,
+                "placeholder_herb" => FrontierPalette.FrontierTeal,
+                "placeholder_potion" => FrontierPalette.HearthGold,
+                _ => Color.Lerp(FrontierPalette.CobbleStone, FrontierPalette.TimberWarm, 0.5f) // grey-brown
+            };
+            Color border = Color.Lerp(fill, FrontierPalette.InkDark, 0.5f);
+            return GetOrBuild("item_" + key, 16, 16, (w, h, px) =>
+            {
+                // 1px darker border ring with clipped corners, then the tinted body inset by 1px.
+                FillRect(px, w, h, 1, 1, w - 2, h - 2, border);
+                FillRect(px, w, h, 2, 2, w - 4, h - 4, fill);
+                SetPx(px, w, h, 1, 1, Color.clear);
+                SetPx(px, w, h, w - 2, 1, Color.clear);
+                SetPx(px, w, h, 1, h - 2, Color.clear);
+                SetPx(px, w, h, w - 2, h - 2, Color.clear);
+            });
+        }
+
         public static Sprite GetGrassTile(int variant)
         {
             return GetOrBuild("tile_grass_" + variant, 16, 16, (w, h, px) =>
