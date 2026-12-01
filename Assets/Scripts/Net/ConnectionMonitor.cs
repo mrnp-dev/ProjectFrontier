@@ -35,7 +35,9 @@ namespace ProjectFrontier.Net
         None,
         NoInternet,
         SignInFailed,
-        AiUnreachable
+        AiUnreachable,
+        /// <summary>The player chose Sign out (#159): stay on the gate until they press Retry (sign in again).</summary>
+        SignedOut
     }
 
     /// <summary>Receives connection outcomes. Implemented by <see cref="ConnectionMonitor"/>.</summary>
@@ -243,8 +245,9 @@ namespace ProjectFrontier.Net
         /// Startup gate rule: internet first, then UGS sign-in, then the AI endpoint when one is configured. Builds with
         /// no AI endpoint (no key until #36's build-time key / #38's proxy) pass on internet + sign-in and use built-in lines.
         /// </summary>
-        public static StartupBlockReason EvaluateStartup(bool internetReachable, bool signedIn, bool aiConfigured, bool aiReachable)
+        public static StartupBlockReason EvaluateStartup(bool internetReachable, bool signedIn, bool aiConfigured, bool aiReachable, bool signedOutByUser = false)
         {
+            if (signedOutByUser) return StartupBlockReason.SignedOut;
             if (!internetReachable) return StartupBlockReason.NoInternet;
             if (!signedIn) return StartupBlockReason.SignInFailed;
             if (aiConfigured && !aiReachable) return StartupBlockReason.AiUnreachable;
@@ -258,6 +261,7 @@ namespace ProjectFrontier.Net
             {
                 case StartupBlockReason.NoInternet: return "Connect to the internet to play.";
                 case StartupBlockReason.SignInFailed: return "Can't reach the game servers. Check your connection.";
+                case StartupBlockReason.SignedOut: return "You signed out. Tap Retry to sign in again.";
                 case StartupBlockReason.AiUnreachable: return "Can't reach the villagers right now. Check your connection.";
                 default: return string.Empty;
             }

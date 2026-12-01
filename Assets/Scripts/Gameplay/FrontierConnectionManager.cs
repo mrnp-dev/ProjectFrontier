@@ -139,7 +139,7 @@ namespace ProjectFrontier
                 }
                 if (this == null) return StartupBlockReason.None;
 
-                StartupBlockReason result = ConnectionMonitor.EvaluateStartup(internet, signedIn, aiConfigured, aiReachable);
+                StartupBlockReason result = ConnectionMonitor.EvaluateStartup(internet, signedIn, aiConfigured, aiReachable, PlayerAuthentication.SignedOutByUser);
                 if (!aiConfigured && result == StartupBlockReason.None)
                     Debug.LogWarning("[Net] No AI endpoint configured: the gate passed on internet + sign-in; villagers use built-in lines.");
                 Debug.Log($"[Net] Startup gate: {(result == StartupBlockReason.None ? "online" : "blocked (" + result + ")")} " +
@@ -156,6 +156,7 @@ namespace ProjectFrontier
 
         private async Task<bool> WaitForSignInAsync()
         {
+            if (PlayerAuthentication.SignedOutByUser) return false;
             if (FrontierLiveManager.IsSignedInNow()) return true;
             Task<bool> pending = PlayerAuthentication.SignedIn;
             Task first = await Task.WhenAny(pending, Task.Delay(TimeSpan.FromSeconds(SignInWaitSeconds)));
@@ -292,6 +293,7 @@ namespace ProjectFrontier
         private void HandleRetry()
         {
             SynthAudioManager.Instance?.PlayUiClick();
+            PlayerAuthentication.ClearSignedOut();
             _ = RunStartupCheckAsync();
         }
 

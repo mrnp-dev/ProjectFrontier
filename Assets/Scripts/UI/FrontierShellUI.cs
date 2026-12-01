@@ -106,6 +106,7 @@ namespace ProjectFrontier
             _leftHand = LeftHandPrefs.Load(_flagStore);
             CaptureInteractHome();
             CreateLeftHandToggle();
+            CreateSignOutButton();
             SetLeftHand(_leftHand);
             BindEvents();
             SyncAudioSliders();
@@ -290,6 +291,57 @@ namespace ProjectFrontier
             UpdateLeftHandLabel();
             _leftHandButton.onClick.RemoveAllListeners();
             _leftHandButton.onClick.AddListener(ToggleLeftHand);
+        }
+
+        // ------------------------------------------------------------------ sign out (#159)
+
+        private UnityEngine.UI.Button _signOutButton;
+        private TextMeshProUGUI _signOutLabel;
+        private float _signOutArmedUntil;
+        private Coroutine _signOutReset;
+
+        /// <summary>Row under the left-hand toggle. Two taps (confirm), then signs out and reloads to the title, where the startup gate waits for Retry.</summary>
+        private void CreateSignOutButton()
+        {
+            if (presetLowButton == null) return;
+            Transform parent = presetLowButton.transform.parent;
+            if (parent == null) return;
+            GameObject clone = Object.Instantiate(presetLowButton.gameObject, parent);
+            clone.name = "SignOutButton";
+            _signOutButton = clone.GetComponent<UnityEngine.UI.Button>();
+            if (_signOutButton == null) return;
+            var rt = (RectTransform)clone.transform;
+            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 1f);
+            rt.pivot = new Vector2(0.5f, 1f);
+            rt.anchoredPosition = new Vector2(0f, -488f);
+            rt.sizeDelta = new Vector2(340f, 46f);
+            if (_signOutButton.targetGraphic != null) _signOutButton.targetGraphic.color = FrontierPalette.SlatePanel;
+            _signOutLabel = clone.GetComponentInChildren<TextMeshProUGUI>(true);
+            if (_signOutLabel != null) _signOutLabel.text = ProjectFrontier.Net.SignOutRules.IdleLabel;
+            _signOutButton.onClick.RemoveAllListeners();
+            _signOutButton.onClick.AddListener(OnSignOutPressed);
+        }
+
+        private void OnSignOutPressed()
+        {
+            SynthAudioManager.Instance?.PlayUiClick();
+            if (!ProjectFrontier.Net.SignOutRules.Press(Time.unscaledTime, ref _signOutArmedUntil))
+            {
+                if (_signOutLabel != null) _signOutLabel.text = ProjectFrontier.Net.SignOutRules.ArmedLabel;
+                if (_signOutReset != null) StopCoroutine(_signOutReset);
+                _signOutReset = StartCoroutine(ResetSignOutLabel());
+                return;
+            }
+            if (_signOutReset != null) StopCoroutine(_signOutReset);
+            PlayerAuthentication.SignOut();
+            FrontierGameLoop.Instance?.ReturnToTitle();
+        }
+
+        private System.Collections.IEnumerator ResetSignOutLabel()
+        {
+            yield return new WaitForSecondsRealtime(ProjectFrontier.Net.SignOutRules.ConfirmWindowSeconds);
+            _signOutArmedUntil = 0f;
+            if (_signOutLabel != null) _signOutLabel.text = ProjectFrontier.Net.SignOutRules.IdleLabel;
         }
 
         private void ToggleLeftHand()
