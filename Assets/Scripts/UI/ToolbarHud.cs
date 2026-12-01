@@ -19,6 +19,7 @@ public sealed class ToolbarHud : MonoBehaviour
 
     private ToolbarState _toolbar;
     private readonly Image[] _slotImages = new Image[ToolbarState.SlotCount];
+    private readonly RectTransform[] _buttonRects = new RectTransform[ToolbarLayout.ButtonCount];
     private GameObject _root;
 
     public static ToolbarHud Create(Transform parent, ToolbarState toolbar)
@@ -34,6 +35,21 @@ public sealed class ToolbarHud : MonoBehaviour
     public static void SetCombatVisible(bool combat)
     {
         if (Instance != null && Instance._root != null && Instance._root.activeSelf == combat) Instance._root.SetActive(!combat);
+    }
+
+    /// <summary>Mirrors the whole bottom toolbar to the opposite side (#159).</summary>
+    public static void SetLeftHand(bool leftHand)
+    {
+        if (Instance != null) Instance.ApplyHand(leftHand);
+    }
+
+    private void ApplyHand(bool leftHand)
+    {
+        for (int i = 0; i < _buttonRects.Length; i++)
+        {
+            if (_buttonRects[i] == null) continue;
+            _buttonRects[i].anchoredPosition = new Vector2(ToolbarLayout.ButtonLeft(i, leftHand), ToolbarLayout.Bottom);
+        }
     }
 
     private void Build(ToolbarState toolbar)
@@ -54,12 +70,14 @@ public sealed class ToolbarHud : MonoBehaviour
         for (int i = 0; i < ToolbarState.SlotCount; i++)
         {
             int slot = i;
-            Button b = MakeButton(safe, "ToolSlot" + (i + 1), solid, ToolbarState.Label(i), i);
+            Button b = MakeButton(safe, "ToolSlot" + (i + 1), solid, ToolbarState.Label(i), i, FrontierShellUI.LeftHandLayoutEnabled);
             _slotImages[i] = b.GetComponent<Image>();
+            _buttonRects[i] = (RectTransform)b.transform;
             b.onClick.AddListener(() => _toolbar.Select(slot));
         }
-        Button bag = MakeButton(safe, "ToolbarBag", solid, "BAG", ToolbarState.SlotCount);
+        Button bag = MakeButton(safe, "ToolbarBag", solid, "BAG", ToolbarState.SlotCount, FrontierShellUI.LeftHandLayoutEnabled);
         bag.GetComponent<Image>().color = new Color(0.2f, 0.45f, 0.5f, 0.95f);
+        _buttonRects[ToolbarState.SlotCount] = (RectTransform)bag.transform;
         bag.onClick.AddListener(() => { if (FrontierFarmUI.Instance != null) FrontierFarmUI.Instance.ToggleBag(); });
 
         _toolbar.Changed += Repaint;
@@ -78,7 +96,7 @@ public sealed class ToolbarHud : MonoBehaviour
             _slotImages[i].color = ToolbarState.IsEmpty(i) ? Empty : (i == _toolbar.SelectedSlot ? Selected : Idle);
     }
 
-    private static Button MakeButton(Transform parent, string name, Sprite solid, string label, int index)
+    private static Button MakeButton(Transform parent, string name, Sprite solid, string label, int index, bool leftHand)
     {
         var go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button));
         go.transform.SetParent(parent, false);
@@ -88,7 +106,7 @@ public sealed class ToolbarHud : MonoBehaviour
         var rt = (RectTransform)go.transform;
         rt.anchorMin = rt.anchorMax = Vector2.zero;
         rt.pivot = Vector2.zero;
-        rt.anchoredPosition = new Vector2(ToolbarLayout.ButtonLeft(index), ToolbarLayout.Bottom);
+        rt.anchoredPosition = new Vector2(ToolbarLayout.ButtonLeft(index, leftHand), ToolbarLayout.Bottom);
         rt.sizeDelta = new Vector2(ToolbarLayout.ButtonSize, ToolbarLayout.ButtonSize);
         var tgo = new GameObject("Label", typeof(RectTransform));
         tgo.transform.SetParent(go.transform, false);

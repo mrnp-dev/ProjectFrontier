@@ -1,4 +1,6 @@
 using System.Collections;
+using ProjectFrontier.Settings;
+using ProjectFrontier.TouchInput;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -11,9 +13,12 @@ namespace ProjectFrontier
     /// Title (over live village), Gameplay HUD (goal, animated bar, dusk timer, touch controls, NPC chatbox),
     /// Pause & Settings (Music/SFX sliders + Low/Medium/High/Custom Android Graphics Preset switcher),
     /// End Screen (Won/Lost stats + UGS Rank), and 0.3s unscaled fade transitions.
+    /// The Settings panel also has the persisted left-hand touch layout toggle (#159).
     /// </summary>
     public class FrontierShellUI : MonoBehaviour
     {
+        /// <summary>Current touch hand. Read by HUDs built later; defaults to the existing right-hand layout.</summary>
+        public static bool LeftHandLayoutEnabled { get; private set; }
         [Header("Screen Roots")]
         public GameObject titleRoot;
         public GameObject hudRoot;
@@ -79,6 +84,16 @@ namespace ProjectFrontier
         private Coroutine _endRevealRoutine;
         private float _displayedFill;
 
+        // Left-hand touch layout (#159): persisted flag, runtime toggle and the TALK button's right-hand home.
+        private PlayerPrefsFlagStore _flagStore;
+        private UnityEngine.UI.Button _leftHandButton;
+        private TextMeshProUGUI _leftHandLabel;
+        private VirtualJoystickUI _joystick;
+        private bool _leftHand;
+        private RectTransform _interactRect;
+        private Vector2 _interactHomeAnchorMin, _interactHomeAnchorMax, _interactHomePivot, _interactHomePos, _interactHomeSize;
+        private bool _interactHomeCaptured;
+
         // Day clock HUD (zero-alloc): refreshed only when day/phase/10-minute step changes.
         private readonly char[] _clockChars = new char[48];
         private int _lastClockKey = -1;
@@ -87,6 +102,11 @@ namespace ProjectFrontier
         private void Start()
         {
             WireButtons();
+            _flagStore = new PlayerPrefsFlagStore();
+            _leftHand = LeftHandPrefs.Load(_flagStore);
+            CaptureInteractHome();
+            CreateLeftHandToggle();
+            SetLeftHand(_leftHand);
             BindEvents();
             SyncAudioSliders();
             RefreshGraphicsUi();
@@ -243,6 +263,103 @@ namespace ProjectFrontier
                     if (SynthAudioManager.Instance != null) SynthAudioManager.Instance.SfxVolume = v;
                 });
             }
+        }
+
+        // ------------------------------------------------------------------ left-hand touch layout (#159)
+
+        /// <summary>Clones a styled settings button into a one-line toggle row below the settings sliders.</summary>
+        private void CreateLeftHandToggle()
+        {
+            if (presetLowButton == null) return;
+            Transform parent = presetLowButton.transform.parent;
+            if (parent == null) return;
+
+            GameObject clone = Object.Instantiate(presetLowButton.gameObject, parent);
+            clone.name = "LeftHandLayoutButton";
+            _leftHandButton = clone.GetComponent<UnityEngine.UI.Button>();
+            if (_leftHandButton == null) return;
+
+            var rt = (RectTransform)clone.transform;
+            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 1f);
+            rt.pivot = new Vector2(0.5f, 1f);
+            rt.anchoredPosition = new Vector2(0f, -434f);
+            rt.sizeDelta = new Vector2(340f, 46f);
+            if (_leftHandButton.targetGraphic != null) _leftHandButton.targetGraphic.color = FrontierPalette.SlatePanel;
+
+            _leftHandLabel = clone.GetComponentInChildren<TextMeshProUGUI>(true);
+            UpdateLeftHandLabel();
+            _leftHandButton.onClick.RemoveAllListeners();
+            _leftHandButton.onClick.AddListener(ToggleLeftHand);
+        }
+
+        private void ToggleLeftHand()
+        {
+            SynthAudioManager.Instance?.PlayUiClick();
+            _leftHand = !_leftHand;
+            LeftHandPrefs.Save(_flagStore, _leftHand);
+            UpdateLeftHandLabel();
+            SetLeftHand(_leftHand);
+        }
+
+        private void UpdateLeftHandLabel()
+        {
+            if (_leftHandLabel != null)
+                _leftHandLabel.text = _leftHand ? "LEFT-HAND LAYOUT: ON" : "LEFT-HAND LAYOUT: OFF";
+        }
+
+        /// <summary>Applies the persisted hand to every touch HUD part. Right-hand mode restores the existing exact layout.</summary>
+        public void SetLeftHand(bool leftHand)
+        {
+            _leftHand = leftHand;
+            LeftHandLayoutEnabled = leftHand;
+
+            if (_joystick == null && touchJoystickRoot != null) _joystick = touchJoystickRoot.GetComponent<VirtualJoystickUI>();
+            if (_joystick != null) _joystick.ApplyHand(leftHand);
+            FrontierCombatHud.Instance?.SetLeftHand(leftHand);
+            ToolbarHud.SetLeftHand(leftHand);
+            ApplyInteractHand(leftHand);
+        }
+
+        private void CaptureInteractHome()
+        {
+            if (_interactHomeCaptured || hudInteractButton == null) return;
+            if (FrontierCombatHud.Instance != null && FrontierCombatHud.Instance.InteractParked) return;
+            _interactRect = hudInteractButton.GetComponent<RectTransform>();
+            if (_interactRect == null) return;
+            _interactHomeAnchorMin = _interactRect.anchorMin;
+            _interactHomeAnchorMax = _interactRect.anchorMax;
+            _interactHomePivot = _interactRect.pivot;
+            _interactHomePos = _interactRect.anchoredPosition;
+            _interactHomeSize = _interactRect.sizeDelta;
+            _interactHomeCaptured = true;
+        }
+
+        /// <summary>Mirrors the bottom-right TALK button; skipped while combat has parked it in its own slot.</summary>
+        private void ApplyInteractHand(bool leftHand)
+        {
+            CaptureInteractHome();
+            if (!_interactHomeCaptured || _interactRect == null) return;
+            if (FrontierCombatHud.Instance != null && FrontierCombatHud.Instance.InteractParked) return;
+
+            if (!leftHand)
+            {
+                _interactRect.anchorMin = _interactHomeAnchorMin;
+                _interactRect.anchorMax = _interactHomeAnchorMax;
+                _interactRect.pivot = _interactHomePivot;
+                _interactRect.anchoredPosition = _interactHomePos;
+                _interactRect.sizeDelta = _interactHomeSize;
+                return;
+            }
+
+            float rightOffset = -_interactHomePos.x;
+            float width = _interactHomeSize.x;
+            float leftEdgeRight = LeftHandLayout.CanvasWidth - rightOffset - width;
+            float mirrored = LeftHandLayout.MirrorLeftEdge(leftEdgeRight, width, true);
+            _interactRect.anchorMin = Vector2.zero;
+            _interactRect.anchorMax = Vector2.zero;
+            _interactRect.pivot = Vector2.zero;
+            _interactRect.anchoredPosition = new Vector2(mirrored, _interactHomePos.y);
+            _interactRect.sizeDelta = _interactHomeSize;
         }
 
         private void BindEvents()

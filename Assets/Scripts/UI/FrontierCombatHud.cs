@@ -1,6 +1,7 @@
 using ProjectFrontier.Combat;
 using ProjectFrontier.TouchInput;
 using System;
+using System.Collections.Generic;
 using ProjectFrontier.World;
 using TMPro;
 using UnityEngine;
@@ -14,11 +15,14 @@ namespace ProjectFrontier
     /// still cover it: ATTACK (hold to keep swinging), DODGE and SALVE buttons next to the interact button, an HP bar,
     /// a boss bar, a "Lyra comes along" toggle at the ruins gate, and pooled screen-space damage numbers (crisp at any
     /// resolution, unlike world-space text on the 480x270 pixel camera). No allocation per frame.
+    /// The whole cluster can be mirrored to the lower-left for the optional left-hand layout (#159).
     /// </summary>
     public sealed class FrontierCombatHud : MonoBehaviour
     {
         private const int NumberPoolSize = 16;
         private const float NumberSeconds = 0.75f;
+
+        public static FrontierCombatHud Instance { get; private set; }
 
         public CombatPressButton Attack { get; private set; }
         public CombatPressButton Dodge { get; private set; }
@@ -34,7 +38,9 @@ namespace ProjectFrontier
         private AttackMode _shownAttackMode;
         private RectTransform _interactRect;
         private Vector2 _interactAnchorMin, _interactAnchorMax, _interactPivot, _interactPos, _interactSize;
-        private bool _interactMoved;
+        private Vector2 _interactRightAnchorMin, _interactRightAnchorMax, _interactRightPivot, _interactRightPos, _interactRightSize;
+        private bool _interactMoved, _interactSavedLeftHand, _leftHand;
+        private readonly List<SlotPlacement> _slotPlacements = new List<SlotPlacement>(8);
         private Image _hpFill, _bossFill, _potionImage;
         private TextMeshProUGUI _attackText, _hpText, _bossText, _potionText, _lyraText;
         private TMP_FontAsset _font;
@@ -42,6 +48,15 @@ namespace ProjectFrontier
         private int _shownHp = -1, _shownMax = -1, _shownPotions = -1;
         private bool _shownLyra;
         private string _shownBossName;
+
+        private struct SlotPlacement
+        {
+            public RectTransform Rect;
+            public CombatSlot Slot;
+        }
+
+        /// <summary>True while the TALK button is parked in the combat Interact slot.</summary>
+        public bool InteractParked => _interactMoved;
 
         private sealed class Number
         {
@@ -65,10 +80,28 @@ namespace ProjectFrontier
 
         private void Construct(FrontierShellUI shell)
         {
+            Instance = this;
+            _leftHand = FrontierShellUI.LeftHandLayoutEnabled;
             Transform hudRoot = shell.hudRoot.transform;
             Transform safe = hudRoot.Find("TouchSafeArea");
             if (safe == null) safe = hudRoot;
-            if (shell.hudInteractButton != null) _interactRect = shell.hudInteractButton.GetComponent<RectTransform>();
+            if (shell.hudInteractButton != null)
+            {
+                _interactRect = shell.hudInteractButton.GetComponent<RectTransform>();
+                _interactRightAnchorMin = _interactRect.anchorMin;
+                _interactRightAnchorMax = _interactRect.anchorMax;
+                _interactRightPivot = _interactRect.pivot;
+                _interactRightPos = _interactRect.anchoredPosition;
+                _interactRightSize = _interactRect.sizeDelta;
+                if (_leftHand)
+                {
+                    // The shell already mirrored TALK; convert its current placement back to the right-hand home.
+                    _interactRightAnchorMin = new Vector2(1f, 0f);
+                    _interactRightAnchorMax = new Vector2(1f, 0f);
+                    _interactRightPivot = new Vector2(1f, 0f);
+                    _interactRightPos = new Vector2(-_interactRect.anchoredPosition.x, _interactRect.anchoredPosition.y);
+                }
+            }
             if (shell.hudInteractLabel != null)
             {
                 _font = shell.hudInteractLabel.font;
@@ -116,7 +149,8 @@ namespace ProjectFrontier
             lyraImg.sprite = panel;
             lyraImg.type = Image.Type.Sliced;
             lyraImg.color = FrontierPalette.RivalViolet;
-            ApplySlot((RectTransform)lyraGo.transform, CombatSlot.Companion);
+            ApplySlot((RectTransform)lyraGo.transform, CombatSlot.Companion, _leftHand);
+            _slotPlacements.Add(new SlotPlacement { Rect = (RectTransform)lyraGo.transform, Slot = CombatSlot.Companion });
             LyraToggle = lyraGo.GetComponent<Button>();
             LyraToggle.targetGraphic = lyraImg;
             _lyraText = MakeText(lyraGo.transform, "Label", "LYRA: COMING", 15f, FrontierPalette.CreamParchment, TextAlignmentOptions.Center);
@@ -147,6 +181,23 @@ namespace ProjectFrontier
             ToolbarHud.SetCombatVisible(visible);
         }
 
+        /// <summary>Mirrors every placed combat rect (and a parked TALK button) to the requested hand (#159).</summary>
+        public void SetLeftHand(bool leftHand)
+        {
+            _leftHand = leftHand;
+            for (int i = 0; i < _slotPlacements.Count; i++)
+            {
+                SlotPlacement p = _slotPlacements[i];
+                ApplySlot(p.Rect, p.Slot, leftHand);
+            }
+            if (_interactMoved && _interactRect != null) ApplySlot(_interactRect, CombatSlot.Interact, leftHand);
+        }
+
+        private void OnDestroy()
+        {
+            if (Instance == this) Instance = null;
+        }
+
         /// <summary>While combat shows, park the TALK button in its own slot so it cannot cover Attack/Dodge; restore on hide. Only acts on a state change.</summary>
         private void MoveInteract(bool combat)
         {
@@ -156,13 +207,43 @@ namespace ProjectFrontier
             {
                 _interactAnchorMin = _interactRect.anchorMin; _interactAnchorMax = _interactRect.anchorMax; _interactPivot = _interactRect.pivot;
                 _interactPos = _interactRect.anchoredPosition; _interactSize = _interactRect.sizeDelta;
-                ApplySlot(_interactRect, CombatSlot.Interact);
+                _interactSavedLeftHand = _leftHand;
+                ApplySlot(_interactRect, CombatSlot.Interact, _leftHand);
             }
-            else
+            else if (_interactSavedLeftHand == _leftHand)
             {
                 _interactRect.anchorMin = _interactAnchorMin; _interactRect.anchorMax = _interactAnchorMax; _interactRect.pivot = _interactPivot;
                 _interactRect.anchoredPosition = _interactPos; _interactRect.sizeDelta = _interactSize;
             }
+            else
+            {
+                PlaceInteractHome(_leftHand);
+            }
+        }
+
+        /// <summary>Puts TALK back at its scene home, mirrored when the hand changed while it was parked.</summary>
+        private void PlaceInteractHome(bool leftHand)
+        {
+            if (_interactRect == null) return;
+            if (!leftHand)
+            {
+                _interactRect.anchorMin = _interactRightAnchorMin;
+                _interactRect.anchorMax = _interactRightAnchorMax;
+                _interactRect.pivot = _interactRightPivot;
+                _interactRect.anchoredPosition = _interactRightPos;
+                _interactRect.sizeDelta = _interactRightSize;
+                return;
+            }
+
+            float rightOffset = -_interactRightPos.x;
+            float width = _interactRightSize.x;
+            float leftEdgeRight = CombatButtonLayout.CanvasWidth - rightOffset - width;
+            float mirrored = LeftHandLayout.MirrorLeftEdge(leftEdgeRight, width, true);
+            _interactRect.anchorMin = Vector2.zero;
+            _interactRect.anchorMax = Vector2.zero;
+            _interactRect.pivot = Vector2.zero;
+            _interactRect.anchoredPosition = new Vector2(mirrored, _interactRightPos.y);
+            _interactRect.sizeDelta = _interactRightSize;
         }
 
         public void SetHp(int hp, int max)
@@ -287,11 +368,17 @@ namespace ProjectFrontier
 
         // ------------------------------------------------------------------ building helpers
 
-        /// <summary>Places a rect from the layout table: bottom-right anchor and pivot, offset leftwards and upwards.</summary>
-        private static void ApplySlot(RectTransform r, CombatSlot slot)
+        /// <summary>Places a rect from the layout table. Right-hand: bottom-right anchor and pivot. Left-hand (#159): bottom-left.</summary>
+        private static void ApplySlot(RectTransform r, CombatSlot slot, bool leftHand)
         {
             CombatButtonLayout.SlotRect s = CombatButtonLayout.Get(slot);
-            SetRect(r, new Vector2(1f, 0f), new Vector2(-s.Right, s.Bottom), new Vector2(s.Width, s.Height));
+            if (!leftHand)
+            {
+                SetRect(r, new Vector2(1f, 0f), new Vector2(-s.Right, s.Bottom), new Vector2(s.Width, s.Height));
+                return;
+            }
+            SetRect(r, new Vector2(0f, 0f), new Vector2(LeftHandLayout.CombatLeftEdge(s.Right, s.Width, true), s.Bottom),
+                new Vector2(s.Width, s.Height));
         }
 
         private CombatPressButton MakeButton(Transform parent, string name, Sprite sprite, string label, float size, Color color,
@@ -303,7 +390,8 @@ namespace ProjectFrontier
             img.sprite = sprite;
             img.type = Image.Type.Sliced;
             img.color = color;
-            ApplySlot((RectTransform)go.transform, slot);
+            ApplySlot((RectTransform)go.transform, slot, _leftHand);
+            _slotPlacements.Add(new SlotPlacement { Rect = (RectTransform)go.transform, Slot = slot });
             text = MakeText(go.transform, "Label", label, size, FrontierPalette.CreamParchment, TextAlignmentOptions.Center);
             Stretch(text.rectTransform, 6f, 4f);
             return go.AddComponent<CombatPressButton>();
