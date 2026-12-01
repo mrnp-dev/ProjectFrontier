@@ -115,6 +115,8 @@ namespace ProjectFrontier.Farm
         public string playerName;
         /// <summary>Placeholder appearance index 0..LookCount-1 (#149). Missing = 0. Optional field, no version bump.</summary>
         public int look;
+        /// <summary>Last area chosen on the map screen (#150). Missing in older saves = farm. Optional field, no version bump.</summary>
+        public string lastArea;
         public InventorySaveData inventory = new InventorySaveData();
         public List<PlotSaveEntry> plots = new List<PlotSaveEntry>();
         /// <summary>The companion (#23). Saves from before #23 load with an empty species: no pet yet.</summary>

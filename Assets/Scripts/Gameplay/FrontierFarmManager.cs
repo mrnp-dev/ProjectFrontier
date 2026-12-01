@@ -54,6 +54,16 @@ namespace ProjectFrontier
         /// <summary>Character creation (#149): name and placeholder look, saved as optional farm save fields.</summary>
         public string PlayerName { get; private set; } = PlayerProfileRules.DefaultName;
         public int PlayerLook { get; private set; }
+        /// <summary>Area picked on the map screen (#150); farm until more areas exist.</summary>
+        public string LastArea { get; private set; } = AreaCatalog.DefaultId;
+
+        public void SetLastArea(string id)
+        {
+            string next = AreaCatalog.ResolveOrDefault(id, CurrentDay);
+            if (next == LastArea) return;
+            LastArea = next;
+            SaveNow(forceCloud: false);
+        }
 
         /// <summary>Applies creation results to the loaded slot and saves.</summary>
         public void SetProfile(string name, int look)
@@ -135,6 +145,7 @@ namespace ProjectFrontier
                 LastRaidAftermathKey = Math.Max(0, local.lastRaidAftermathKey);
                 PlayerName = PlayerProfileRules.NameOrDefault(local.playerName);
                 PlayerLook = PlayerProfileRules.ClampLook(local.look);
+                LastArea = AreaCatalog.ResolveOrDefault(local.lastArea, 1);
                 Pet.LoadFrom(local.pet);
                 Grid.LoadFromSaveData(local.plots);
                 _localSavedAt = local.savedAtUnixMs;
@@ -888,6 +899,7 @@ namespace ProjectFrontier
                 lastRaidAftermathKey = LastRaidAftermathKey,
                 playerName = PlayerName,
                 look = PlayerLook,
+                lastArea = LastArea,
                 inventory = Inventory.ToSaveData(),
                 pet = Pet.ToSaveData()
             };
@@ -962,6 +974,7 @@ namespace ProjectFrontier
                 PlayerName = PlayerProfileRules.NameOrDefault(cloud.playerName);
                 PlayerLook = PlayerProfileRules.ClampLook(cloud.look);
             }
+            if (!string.IsNullOrEmpty(cloud.lastArea)) LastArea = AreaCatalog.ResolveOrDefault(cloud.lastArea, 1);
             cloud.cloudBaselineAt = cloud.savedAtUnixMs;   // adopted: the cloud copy is now our baseline (#33)
             cloud.cloudLastAttemptAt = 0;                  // ...and supersedes any unacknowledged push (#55)
             _cloudBaselineAt = cloud.savedAtUnixMs;
