@@ -18,17 +18,31 @@ namespace ProjectFrontier
         private float _lastIntensity = -1f;
         private Color _lastGlobal;
         private string _area = AreaCatalog.DefaultId;
+        private Color _tint = Color.white;
+        private float _strength;
 
-        // Existing scenes were built before this component existed; add it once after load so no scene rebuild is required.
+        // Existing scenes were built before this component existed; add it after every scene load (slot switch and run start reload the scene).
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Bootstrap()
+        {
+            UnityEngine.SceneManagement.SceneManager.sceneLoaded -= HandleSceneLoaded;
+            UnityEngine.SceneManagement.SceneManager.sceneLoaded += HandleSceneLoaded;
+            TryCreate();
+        }
+
+        private static void HandleSceneLoaded(UnityEngine.SceneManagement.Scene s, UnityEngine.SceneManagement.LoadSceneMode m) => TryCreate();
+
+        private static void TryCreate()
         {
             if (FindFirstObjectByType<FrontierDayCycleManager>() == null || FindFirstObjectByType<FrontierSunLight>() != null) return;
             new GameObject("SunLight", typeof(FrontierSunLight));
         }
 
-        private void Awake()
+        // The Sun light is created lazily on the first throttled tick, after FrontierDayCycleManager.Start has cached its scene
+        // lights, so the manager never rewrites the sun's intensity.
+        private void EnsureSun()
         {
+            if (_sun != null) return;
             var go = new GameObject("Sun", typeof(Light2D));
             go.transform.SetParent(transform, false);
             _sun = go.GetComponent<Light2D>();
@@ -42,31 +56,38 @@ namespace ProjectFrontier
 
         private void LateUpdate()
         {
-            if (Time.unscaledTime < _next) return;
-            _next = Time.unscaledTime + Interval;
             var day = FrontierDayCycleManager.Instance;
             if (day == null) return;
-            var gfx = GraphicsSettingsManager.Instance;
-            bool dyn = gfx != null && gfx.CurrentConfig.dynamicLights2D;
-            int tier = gfx != null ? (int)gfx.CurrentTier : 0;
-            float t = day.NormalizedTime;
-            var farm = FrontierFarmManager.Instance;
-            if (farm != null) _area = farm.LastArea;
 
-            bool on = SunLighting.SunLightEnabled(t, dyn);
-            if (_sun.enabled != on) _sun.enabled = on;
-            if (on)
+            if (Time.unscaledTime >= _next)
             {
-                SunState s = SunLighting.Evaluate(t);
-                _sun.color = s.Color;
-                if (!Mathf.Approximately(s.Intensity, _lastIntensity)) { _sun.intensity = s.Intensity; _lastIntensity = s.Intensity; }
-                _sun.transform.localPosition = new Vector3(s.Offset.x * 14f, s.Offset.y * 10f, 0f);
+                _next = Time.unscaledTime + Interval;
+                EnsureSun();
+                var gfx = GraphicsSettingsManager.Instance;
+                bool dyn = gfx != null && gfx.CurrentConfig.dynamicLights2D;
+                int tier = gfx != null ? (int)gfx.CurrentTier : 0;
+                float t = day.NormalizedTime;
+                var farm = FrontierFarmManager.Instance;
+                if (farm != null) _area = farm.LastArea;
+                _tint = SunLighting.AreaTint(_area);
+                _strength = SunLighting.TintStrength(tier);
+
+                bool on = SunLighting.SunLightEnabled(t, dyn);
+                if (_sun.enabled != on) _sun.enabled = on;
+                if (on)
+                {
+                    SunState s = SunLighting.Evaluate(t);
+                    if (_sun.color != s.Color) _sun.color = s.Color;
+                    if (!Mathf.Approximately(s.Intensity, _lastIntensity)) { _sun.intensity = s.Intensity; _lastIntensity = s.Intensity; }
+                    _sun.transform.localPosition = new Vector3(s.Offset.x * 14f, s.Offset.y * 10f, 0f);
+                }
             }
 
+            // Every frame: the day manager rewrites the global colour each frame, so the tint is re-applied after it (no allocation).
             var g = day.GlobalLight;
             if (g != null)
             {
-                Color target = SunLighting.ApplyTint(day.CurrentLightGrade.Color, SunLighting.AreaTint(_area), SunLighting.TintStrength(tier));
+                Color target = SunLighting.ApplyTint(day.CurrentLightGrade.Color, _tint, _strength);
                 if (g.color != target) g.color = target;
             }
         }
