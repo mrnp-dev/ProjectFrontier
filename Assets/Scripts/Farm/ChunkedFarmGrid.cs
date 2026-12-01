@@ -111,6 +111,10 @@ namespace ProjectFrontier.Farm
         public int energy = -1;
         /// <summary>Raid key whose aftermath coins this save already includes (0 = none; older saves load as 0). #75, optional field, no version bump.</summary>
         public int lastRaidAftermathKey;
+        /// <summary>Player name from character creation (#149). Null/empty in older saves: shown as the default. Optional field, no version bump.</summary>
+        public string playerName;
+        /// <summary>Placeholder appearance index 0..LookCount-1 (#149). Missing = 0. Optional field, no version bump.</summary>
+        public int look;
         public InventorySaveData inventory = new InventorySaveData();
         public List<PlotSaveEntry> plots = new List<PlotSaveEntry>();
         /// <summary>The companion (#23). Saves from before #23 load with an empty species: no pet yet.</summary>
