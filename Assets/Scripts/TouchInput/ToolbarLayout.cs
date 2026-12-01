@@ -14,6 +14,9 @@ namespace ProjectFrontier.TouchInput
         public const int ButtonCount = 5;
 
         public static float ButtonLeft(int index) => Left + index * (ButtonSize + Gap);
+        /// <summary>From-left edge for the optional left-hand layout; right-hand mode is unchanged (#159).</summary>
+        public static float ButtonLeft(int index, bool leftHand) =>
+            LeftHandLayout.MirrorLeftEdge(ButtonLeft(index), ButtonSize, leftHand);
         public static float Right => ButtonLeft(ButtonCount - 1) + ButtonSize;
         public static float Width => Right - Left;
     }

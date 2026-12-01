@@ -9,6 +9,8 @@ namespace ProjectFrontier
     /// touching anywhere in the zone moves the ring under the thumb, dragging steers, releasing returns the ring to
     /// its rest position. HUD buttons, the chatbox and modals are later siblings, so they win raycasts over the zone.
     /// Only the first finger in the zone drives the stick. No per-frame work; everything runs on pointer events.
+    /// <see cref="ApplyHand"/> mirrors the zone to the lower-right for the optional left-hand layout (#159); the
+    /// touch maths stays in the same from-the-left zone coordinates, so the feel and max radius do not change.
     /// </summary>
     public class VirtualJoystickUI : MonoBehaviour, IPointerDownHandler, IDragHandler, IPointerUpHandler
     {
@@ -16,7 +18,7 @@ namespace ProjectFrontier
 
         [Tooltip("Transparent raycast area that accepts touches. Defaults to this RectTransform.")]
         public RectTransform zone;
-        [Tooltip("Ring; anchored to the zone's bottom-left with a centre pivot.")]
+        [Tooltip("Ring; anchored to the zone's bottom-left (or bottom-right in left-hand mode) with a centre pivot.")]
         public RectTransform background;
         public RectTransform handle;
         [Tooltip("Knob travel in canvas units. Keep the ratio to the ring size constant (46/150) to preserve feel.")]
@@ -27,6 +29,7 @@ namespace ProjectFrontier
 
         private Vector2 _value;
         private int _pointerId = NoPointer;
+        private bool _leftHand;
 
         public Vector2 Value => _value;
         public bool IsHeld => _pointerId != NoPointer;
@@ -35,6 +38,35 @@ namespace ProjectFrontier
         {
             if (zone == null) zone = (RectTransform)transform;
             ReturnToRest();
+        }
+
+        /// <summary>Mirrors the movement zone and ring to the lower-right (#159). Offsets stay zero; y stays 0..0.6.</summary>
+        public void ApplyHand(bool leftHand)
+        {
+            _leftHand = leftHand;
+
+            if (zone != null)
+            {
+                Vector2 anchorMin = zone.anchorMin;
+                Vector2 anchorMax = zone.anchorMax;
+                anchorMin.x = LeftHandLayout.JoystickZoneAnchorMinX(leftHand);
+                anchorMax.x = LeftHandLayout.JoystickZoneAnchorMaxX(leftHand);
+                zone.anchorMin = anchorMin;
+                zone.anchorMax = anchorMax;
+                zone.offsetMin = Vector2.zero;
+                zone.offsetMax = Vector2.zero;
+                Canvas.ForceUpdateCanvases();
+            }
+
+            if (background != null)
+            {
+                Vector2 anchor = background.anchorMin;
+                anchor.x = leftHand ? 1f : 0f;
+                anchor.y = 0f;
+                background.anchorMin = anchor;
+                background.anchorMax = anchor;
+                ReturnToRest();
+            }
         }
 
         public void OnPointerDown(PointerEventData eventData)
@@ -48,7 +80,8 @@ namespace ProjectFrontier
                 Rect r = zone.rect;
                 Vector2 fromCorner = local - r.min;
                 float ringRadius = background.rect.width * 0.5f;
-                background.anchoredPosition = TouchLayoutMath.ClampRingCenter(fromCorner, r.size, ringRadius);
+                Vector2 centre = TouchLayoutMath.ClampRingCenter(fromCorner, r.size, ringRadius);
+                background.anchoredPosition = LeftHandLayout.RingAnchoredPosition(centre, r.size.x, _leftHand);
             }
 
             Steer(eventData);
@@ -93,7 +126,9 @@ namespace ProjectFrontier
 
         private void ReturnToRest()
         {
-            if (background != null && floating) background.anchoredPosition = restPosition;
+            if (background == null || !floating) return;
+            float zoneWidth = zone != null ? zone.rect.width : 0f;
+            background.anchoredPosition = LeftHandLayout.RingAnchoredPosition(restPosition, zoneWidth, _leftHand);
         }
     }
 }
