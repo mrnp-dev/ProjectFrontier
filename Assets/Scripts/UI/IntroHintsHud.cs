@@ -1,4 +1,5 @@
 using ProjectFrontier.Farm;
+using ProjectFrontier.Net;
 using ProjectFrontier.TouchInput;
 using TMPro;
 using UnityEngine;
@@ -32,7 +33,7 @@ public sealed class IntroHintsHud : MonoBehaviour
 
     private void Build(int slot)
     {
-        _key = "pf_hints_slot" + slot;
+        _key = HintRules.SlotKey(SaveSlots.Clamp(slot));
         _mask = PlayerPrefs.GetInt(_key, 0);
         var canvas = gameObject.AddComponent<Canvas>();
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
@@ -81,11 +82,19 @@ public sealed class IntroHintsHud : MonoBehaviour
 
     private void Skip() => Advance();
 
+    /// <summary>Forgets first-run hint progress for a slot, e.g. when that save slot is deleted.</summary>
+    public static void ClearSlot(int slot)
+    {
+        PlayerPrefs.DeleteKey(HintRules.SlotKey(slot));
+        PlayerPrefs.Save();
+    }
+
     private void Advance()
     {
         if (_loading) { ShowNextHint(); return; }
         _mask = HintRules.MarkSeen(_mask, _current);
         PlayerPrefs.SetInt(_key, _mask);
+        PlayerPrefs.Save();   // persist once per marked hint, never per frame
         _panel.SetActive(false);
         _until = Time.unscaledTime + GapSeconds;
         _current = -2;   // waiting between hints
@@ -95,6 +104,7 @@ public sealed class IntroHintsHud : MonoBehaviour
     {
         if (Time.unscaledTime < _until) return;
         if (_current == -2) { ShowNextHint(); return; }
+        // The 5 s timeout intentionally marks the hint seen through Advance(), so it does not reappear next run.
         Advance();
     }
 
