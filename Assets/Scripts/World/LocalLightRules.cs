@@ -25,7 +25,7 @@ namespace ProjectFrontier.World
         /// <summary>Window glow strength from the global light intensity: 0 in full daylight, ramping to MaxIntensity at night.</summary>
         public static float WindowIntensity(float globalIntensity)
         {
-            const float day = 0.9f, night = 0.45f;
+            const float day = 0.9f, night = 0.52f;
             float k = Mathf.Clamp01((day - globalIntensity) / (day - night));
             return MaxIntensity * k;
         }

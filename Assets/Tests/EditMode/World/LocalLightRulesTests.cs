@@ -13,9 +13,12 @@ namespace ProjectFrontier.World.Tests
 
         [Test] public void Window_OffByDay_FullAtNight_Monotonic()
         {
+            // Retuned night floor 0.52f: the day grading bottoms out at 0.52f at midnight, so glow reaches full MaxIntensity there.
+            Assert.AreEqual(LocalLightRules.MaxIntensity, LocalLightRules.WindowIntensity(0.52f), 1e-4f);
+            Assert.AreEqual(0f, LocalLightRules.WindowIntensity(0.9f));
             Assert.AreEqual(0f, LocalLightRules.WindowIntensity(1f));
-            Assert.AreEqual(LocalLightRules.MaxIntensity, LocalLightRules.WindowIntensity(0.2f), 1e-4f);
-            Assert.Greater(LocalLightRules.WindowIntensity(0.5f), LocalLightRules.WindowIntensity(0.7f));
+            Assert.Greater(LocalLightRules.WindowIntensity(0.55f), LocalLightRules.WindowIntensity(0.7f));
+            Assert.Greater(LocalLightRules.WindowIntensity(0.7f), LocalLightRules.WindowIntensity(0.85f));
         }
     }
 }
