@@ -39,5 +39,15 @@ namespace ProjectFrontier.Farm.Tests
         }
 
         [Test] public void Lists_AreFilled() { Assert.AreEqual(4, HintRules.Count); foreach (var s in HintRules.Hints) Assert.IsNotEmpty(s); Assert.IsNotEmpty(HintRules.Tips); }
+
+        [Test] public void SlotKey_FormatsAndClampsSlot()
+        {
+            Assert.AreEqual("pf_hints_slot1", HintRules.SlotKey(0));
+            Assert.AreEqual("pf_hints_slot1", HintRules.SlotKey(1));
+            Assert.AreEqual("pf_hints_slot2", HintRules.SlotKey(2));
+            Assert.AreEqual("pf_hints_slot3", HintRules.SlotKey(3));
+            Assert.AreEqual("pf_hints_slot1", HintRules.SlotKey(-1));
+            Assert.AreEqual("pf_hints_slot3", HintRules.SlotKey(99));
+        }
     }
 }

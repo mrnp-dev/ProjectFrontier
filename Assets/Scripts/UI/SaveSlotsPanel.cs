@@ -197,6 +197,7 @@ public sealed class SaveSlotsPanel : MonoBehaviour
             try { string f = SlotPath(BaseFiles[i], slot); if (File.Exists(f)) File.Delete(f); }
             catch (System.Exception e) { Debug.LogWarning("[Slots] delete failed: " + e.Message); }
         }
+        IntroHintsHud.ClearSlot(slot);   // drop the deleted slot's first-run hint progress (#185)
         _busy = false;
         if (slot == _loadedSlot) { SaveSlots.Active = slot; SaveSlots.AutoStartAfterReload = false; Reload(); return; }
         Refresh();

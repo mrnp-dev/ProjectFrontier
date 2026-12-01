@@ -24,6 +24,13 @@ namespace ProjectFrontier.Farm
 
         public static int Count => Hints.Length;
 
+        // Kept local so the pure Farm assembly does not depend on the Net assembly (SaveSlots lives there).
+        private const int SlotCount = 3;
+        private static int ClampSlot(int slot) => slot < 1 ? 1 : (slot > SlotCount ? SlotCount : slot);
+
+        /// <summary>PlayerPrefs key for a save slot's seen-hint mask; slots outside 1..3 clamp to the nearest valid slot.</summary>
+        public static string SlotKey(int slot) => "pf_hints_slot" + ClampSlot(slot);
+
         public static bool IsSeen(int mask, int hint) => hint >= 0 && hint < 31 && (mask & (1 << hint)) != 0;
 
         public static int MarkSeen(int mask, int hint) => hint >= 0 && hint < 31 ? mask | (1 << hint) : mask;
