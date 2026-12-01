@@ -137,8 +137,9 @@ namespace ProjectFrontier
                     var l = _windows[w];
                     if (l == null) continue;
                     bool lit = w < cap && wi > 0.01f;
+                    bool justEnabled = lit && !l.enabled;
                     if (l.enabled != lit) l.enabled = lit;
-                    if (lit && !Mathf.Approximately(wi, _lastWindow)) l.intensity = wi;
+                    if (lit && (justEnabled || !Mathf.Approximately(wi, _lastWindow))) l.intensity = wi;
                 }
                 _lastWindow = wi;
 
