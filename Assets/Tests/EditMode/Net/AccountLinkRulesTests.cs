@@ -1,0 +1,45 @@
+using NUnit.Framework;
+using ProjectFrontier.Net;
+
+namespace ProjectFrontier.Net.Tests
+{
+    public class AccountLinkRulesTests
+    {
+        [TestCase(AuthCodeResult.Ok, LinkCallResult.Success, LinkOutcome.Linked)]
+        [TestCase(AuthCodeResult.Ok, LinkCallResult.AccountAlreadyLinked, LinkOutcome.ConflictAlreadyLinked)]
+        [TestCase(AuthCodeResult.Ok, LinkCallResult.NetworkError, LinkOutcome.NoNetwork)]
+        [TestCase(AuthCodeResult.Ok, LinkCallResult.OtherError, LinkOutcome.Failed)]
+        [TestCase(AuthCodeResult.UserCancelled, LinkCallResult.Success, LinkOutcome.Cancelled)]
+        [TestCase(AuthCodeResult.PlayGamesUnavailable, LinkCallResult.Success, LinkOutcome.NotAvailable)]
+        public void Classify(AuthCodeResult c, LinkCallResult l, LinkOutcome e) => Assert.AreEqual(e, AccountLinkRules.Classify(c, l));
+
+        [Test] public void OnlyLinked_ChangesAccount()
+        {
+            foreach (LinkOutcome o in System.Enum.GetValues(typeof(LinkOutcome)))
+                Assert.AreEqual(o == LinkOutcome.Linked, AccountLinkRules.ChangesAccount(o));
+        }
+
+        [Test] public void Conflict_NeverSilentlyReplaces()
+        {
+            Assert.AreEqual(ConflictAction.KeepGuest, AccountLinkRules.Resolve(ConflictChoice.None, true));
+            Assert.AreEqual(ConflictAction.KeepGuest, AccountLinkRules.Resolve(ConflictChoice.KeepGuest, true));
+            Assert.AreEqual(ConflictAction.AskConfirm, AccountLinkRules.Resolve(ConflictChoice.LoadLinked, false));
+            Assert.AreEqual(ConflictAction.BackupThenSwitch, AccountLinkRules.Resolve(ConflictChoice.LoadLinked, true));
+        }
+
+        [Test] public void CloudWrite_OnlyWhenSignedInAndNoPendingConflict()
+        {
+            Assert.IsTrue(AccountLinkRules.CloudWriteAllowed(true, false, false));
+            Assert.IsFalse(AccountLinkRules.CloudWriteAllowed(false, false, false));
+            Assert.IsFalse(AccountLinkRules.CloudWriteAllowed(true, true, false));
+            Assert.IsFalse(AccountLinkRules.CloudWriteAllowed(true, false, true));
+        }
+
+        [Test] public void Labels_AndMessages_AreFilled()
+        {
+            Assert.AreEqual("Guest", AccountLinkRules.AccountLabel(false));
+            Assert.AreNotEqual(AccountLinkRules.ButtonLabel(false), AccountLinkRules.ButtonLabel(true));
+            foreach (LinkOutcome o in System.Enum.GetValues(typeof(LinkOutcome))) Assert.IsNotEmpty(AccountLinkRules.Message(o));
+        }
+    }
+}
