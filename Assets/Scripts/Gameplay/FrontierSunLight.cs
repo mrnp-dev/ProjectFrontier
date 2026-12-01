@@ -19,6 +19,8 @@ namespace ProjectFrontier
         private Color _lastGlobal;
         private string _area = AreaCatalog.DefaultId;
         private Color _tint = Color.white;
+        private bool _castersBuilt;
+        private bool _shadowsOn;
         private float _strength;
 
         // Existing scenes were built before this component existed; add it after every scene load (slot switch and run start reload the scene).
@@ -50,8 +52,33 @@ namespace ProjectFrontier
             _sun.pointLightOuterRadius = 40f;
             _sun.pointLightInnerRadius = 6f;
             _sun.falloffIntensity = 0.3f;
-            _sun.shadowsEnabled = false;   // shadows come in slice 2
+            _sun.shadowsEnabled = false;
+            _sun.shadowIntensity = ShadowRules.SunShadowIntensity;
             _sun.enabled = false;
+        }
+
+        // One-time pass per scene (High tier only): a squat footprint caster under each tree/building. Child objects with a unit-square
+        // ShadowCaster2D (default shape) scaled to the footprint, so no private shape API is needed.
+        private void BuildCasters()
+        {
+            _castersBuilt = true;
+            var renderers = FindObjectsByType<SpriteRenderer>(FindObjectsSortMode.None);
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                var sr = renderers[i];
+                if (sr.sprite == null || !ShadowRules.IsCaster(sr.gameObject.name)) continue;
+                if (sr.transform.Find("ShadowFootprint") != null) continue;
+                var b = sr.sprite.bounds.size;
+                ShadowRules.Footprint(b.x, b.y, out var scale, out var off);
+                var go = new GameObject("ShadowFootprint", typeof(ShadowCaster2D));
+                go.transform.SetParent(sr.transform, false);
+                go.transform.localPosition = new Vector3(off.x, off.y, 0f);
+                go.transform.localScale = new Vector3(scale.x, scale.y, 1f);
+                var c = go.GetComponent<ShadowCaster2D>();
+                c.useRendererSilhouette = false;
+                c.selfShadows = false;
+                c.castsShadows = true;
+            }
         }
 
         private void LateUpdate()
@@ -71,6 +98,11 @@ namespace ProjectFrontier
                 if (farm != null) _area = farm.LastArea;
                 _tint = SunLighting.AreaTint(_area);
                 _strength = SunLighting.TintStrength(tier);
+
+                bool shadows = ShadowRules.SunShadowsEnabled(tier, dyn);
+                if (shadows && !_castersBuilt) BuildCasters();
+                if (_sun.shadowsEnabled != shadows) _sun.shadowsEnabled = shadows;
+                _shadowsOn = shadows;
 
                 bool on = SunLighting.SunLightEnabled(t, dyn);
                 if (_sun.enabled != on) _sun.enabled = on;
