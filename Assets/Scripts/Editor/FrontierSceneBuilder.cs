@@ -166,6 +166,7 @@ namespace ProjectFrontier.Editor
             managersGo.AddComponent<FrontierSocialManager>();
             managersGo.AddComponent<FrontierLlmManager>();
             managersGo.AddComponent<FrontierDayCycleManager>();
+            managersGo.AddComponent<FrontierSunLight>();
             var farmMgr = managersGo.AddComponent<FrontierFarmManager>();
             managersGo.AddComponent<FrontierGuildManager>();
             var impulseSrc = managersGo.AddComponent<CinemachineImpulseSource>();
