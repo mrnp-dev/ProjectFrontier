@@ -33,7 +33,7 @@ public sealed class CharacterCreationPanel : MonoBehaviour
         go.transform.SetParent(parent, false);
         var rt = (RectTransform)go.transform;
         rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.offsetMin = rt.offsetMax = Vector2.zero;
-        go.GetComponent<Image>().color = new Color(0.04f, 0.05f, 0.09f, 0.98f);
+        go.GetComponent<Image>().color = new Color(0.04f, 0.05f, 0.09f, 1f);
         var p = go.AddComponent<CharacterCreationPanel>();
         p._onConfirm = onConfirm;
         p.Build();
@@ -45,6 +45,7 @@ public sealed class CharacterCreationPanel : MonoBehaviour
     {
         _input.text = string.Empty; _look = 0; _shown = (NameCheck)(-1);
         gameObject.SetActive(true);
+        transform.SetAsLastSibling();   // always the topmost sibling: nothing may sit over CREATE (#194)
         Validate();
         RefreshLook();
     }

@@ -23,6 +23,8 @@ public sealed class HomeScreenHud : MonoBehaviour
     private MapSelectPanel _map;
     private double _lastBack = -1, _hintUntil = -1;
     private float _nextPoll;
+    private RectTransform _content;      // Home buttons/texts; hidden whenever another page is shown (#194)
+    private MenuPage _page = (MenuPage)(-1);
 
     public static HomeScreenHud Create(FrontierShellUI shell)
     {
@@ -38,6 +40,10 @@ public sealed class HomeScreenHud : MonoBehaviour
     private void Build(FrontierShellUI shell)
     {
         _shell = shell;
+        var cgo = new GameObject("HomeContent", typeof(RectTransform), typeof(ProjectFrontier.TouchInput.SafeAreaFitter));
+        cgo.transform.SetParent(transform, false);
+        _content = (RectTransform)cgo.transform;
+        _content.anchorMin = Vector2.zero; _content.anchorMax = Vector2.one; _content.offsetMin = _content.offsetMax = Vector2.zero;
         if (shell.titleStartButton != null) shell.titleStartButton.gameObject.SetActive(false); // replaced by PLAY below
         Sprite solid = PixelArtFactory.GetSolidUiSprite();
 
@@ -65,6 +71,42 @@ public sealed class HomeScreenHud : MonoBehaviour
 
     private void OnEnable() { if (_shell != null) Refresh(force: true); }
 
+    private void LateUpdate() => ApplyPage();
+
+    private void OnDisable()
+    {
+        // The title is hidden when a run starts: restore the Home page visuals so the next title shows them.
+        if (_page == (MenuPage)(-1) || _shell == null || _shell.titleRoot == null) return;
+        _page = MenuPage.Home;
+        if (_content != null) _content.gameObject.SetActive(true);
+        Transform title = _shell.titleRoot.transform;
+        for (int i = 0; i < title.childCount; i++)
+        {
+            Transform c = title.GetChild(i);
+            if (c != transform && c.GetComponent<Button>() == null) c.gameObject.SetActive(true);
+        }
+        _page = (MenuPage)(-1);
+    }
+
+    /// <summary>One page at a time: derive it from what is open (pure MenuPages.Resolve) and hide Home content and the title art when another page is up. Writes only on change.</summary>
+    private void ApplyPage()
+    {
+        MenuPage p = MenuPages.Resolve(false, _shell != null && _shell.HomeSettingsOpen,
+            _slots != null && _slots.CreationOpen, _map != null && _map.IsOpen, _slots != null && _slots.IsOpen);
+        if (p == _page) return;
+        _page = p;
+        bool home = MenuPages.HomeContentVisible(p);
+        if (_content != null) _content.gameObject.SetActive(home);
+        Transform title = _shell.titleRoot.transform;
+        for (int i = 0; i < title.childCount; i++)
+        {
+            Transform c = title.GetChild(i);
+            if (c == transform) continue;
+            if (c.GetComponent<Button>() != null) continue;   // the replaced start button stays off
+            c.gameObject.SetActive(home);                       // scrim/banner art belong to the Home page only
+        }
+    }
+
     private void Update()
     {
         if (Time.unscaledTime >= _nextPoll) { _nextPoll = Time.unscaledTime + 0.5f; Refresh(force: false); }
@@ -75,6 +117,7 @@ public sealed class HomeScreenHud : MonoBehaviour
 
     private void OnBack()
     {
+        // BACK goes one step (MenuPages.Back): creation -> slots, map -> slots, slots -> home. Panels implement their own step.
         if (_map != null && _map.Back()) return;
         if (_slots != null && _slots.Back()) { _shownProgress = -1; Refresh(force: true); return; }
         if (_shell.CloseHomeSettings()) return;
@@ -145,7 +188,7 @@ public sealed class HomeScreenHud : MonoBehaviour
     private Button MakeButton(string name, Sprite solid, Vector2 anchor, Vector2 size, float font, Color color, out TextMeshProUGUI label)
     {
         var go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button));
-        go.transform.SetParent(transform, false);
+        go.transform.SetParent(_content, false);
         var img = go.GetComponent<Image>(); img.sprite = solid; img.color = color;
         var rt = (RectTransform)go.transform;
         rt.anchorMin = rt.anchorMax = anchor; rt.pivot = new Vector2(0.5f, 0.5f); rt.anchoredPosition = Vector2.zero; rt.sizeDelta = size;
@@ -158,7 +201,7 @@ public sealed class HomeScreenHud : MonoBehaviour
     private TextMeshProUGUI MakeText(string name, Vector2 anchor, Vector2 size, float font, TextAlignmentOptions align, Transform parent = null)
     {
         var go = new GameObject(name, typeof(RectTransform));
-        go.transform.SetParent(parent != null ? parent : transform, false);
+        go.transform.SetParent(parent != null ? parent : _content, false);
         var t = go.AddComponent<TextMeshProUGUI>();
         t.fontSize = font; t.alignment = align; t.color = Color.white; t.raycastTarget = false;
         var rt = t.rectTransform; rt.anchorMin = rt.anchorMax = anchor; rt.pivot = new Vector2(0.5f, 0.5f); rt.anchoredPosition = Vector2.zero; rt.sizeDelta = size;
