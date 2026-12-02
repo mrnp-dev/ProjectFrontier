@@ -276,6 +276,7 @@ namespace ProjectFrontier
             Transform parent = presetLowButton.transform.parent;
             if (parent == null) return;
 
+            if (parent is RectTransform card && card.sizeDelta.y < 700f) card.sizeDelta = new Vector2(card.sizeDelta.x, 700f);   // #196: room for the account rows (scene stays unchanged)
             GameObject clone = Object.Instantiate(presetLowButton.gameObject, parent);
             clone.name = "LeftHandLayoutButton";
             _leftHandButton = clone.GetComponent<UnityEngine.UI.Button>();
@@ -284,8 +285,8 @@ namespace ProjectFrontier
             var rt = (RectTransform)clone.transform;
             rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 1f);
             rt.pivot = new Vector2(0.5f, 1f);
-            rt.anchoredPosition = new Vector2(0f, -434f);
-            rt.sizeDelta = new Vector2(340f, 46f);
+            rt.anchoredPosition = new Vector2(0f, -420f);
+            rt.sizeDelta = new Vector2(340f, 38f);   // #196: compact rows so Pause fits above RESUME/RESTART/TITLE
             if (_leftHandButton.targetGraphic != null) _leftHandButton.targetGraphic.color = FrontierPalette.SlatePanel;
 
             _leftHandLabel = clone.GetComponentInChildren<TextMeshProUGUI>(true);
@@ -314,14 +315,14 @@ namespace ProjectFrontier
             var rt = (RectTransform)clone.transform;
             rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 1f);
             rt.pivot = new Vector2(0.5f, 1f);
-            rt.anchoredPosition = new Vector2(0f, -488f);
-            rt.sizeDelta = new Vector2(340f, 46f);
+            rt.anchoredPosition = new Vector2(0f, -462f);
+            rt.sizeDelta = new Vector2(340f, 38f);
             if (_signOutButton.targetGraphic != null) _signOutButton.targetGraphic.color = FrontierPalette.SlatePanel;
             _signOutLabel = clone.GetComponentInChildren<TextMeshProUGUI>(true);
             if (_signOutLabel != null) _signOutLabel.text = ProjectFrontier.Net.SignOutRules.IdleLabel;
             _signOutButton.onClick.RemoveAllListeners();
             _signOutButton.onClick.AddListener(OnSignOutPressed);
-            AccountSection.Create(_signOutButton, -540f);   // #188: account rows under Sign out
+            AccountSection.Create(_signOutButton, -506f);   // #188: account rows under Sign out
         }
 
         private void OnSignOutPressed()
