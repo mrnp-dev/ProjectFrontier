@@ -30,8 +30,8 @@ public sealed class AccountSection : MonoBehaviour
     {
         _status = MakeText(template, top);
         _link = MakeButton(template, top - 28f, out _linkLabel, OnLink);
-        _keep = MakeButton(template, top - 84f, out _keepLabel, OnKeep);
-        _load = MakeButton(template, top - 134f, out _loadLabel, OnLoad);
+        _keep = MakeButton(template, top - 28f, out _keepLabel, OnKeep);
+        _load = MakeButton(template, top - 68f, out _loadLabel, OnLoad);
         _keepLabel.text = "KEEP THIS PHONE'S GAME";
         _loadLabel.text = "LOAD PLAY GAMES SAVE";
         ShowConflict(false);
@@ -60,7 +60,7 @@ public sealed class AccountSection : MonoBehaviour
         var b = c.GetComponent<Button>();
         var rt = (RectTransform)c.transform;
         rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 1f); rt.pivot = new Vector2(0.5f, 1f);
-        rt.anchoredPosition = new Vector2(0f, y); rt.sizeDelta = new Vector2(340f, 46f);
+        rt.anchoredPosition = new Vector2(0f, y); rt.sizeDelta = new Vector2(340f, 38f);
         label = c.GetComponentInChildren<TextMeshProUGUI>(true);
         b.onClick.RemoveAllListeners(); b.onClick.AddListener(click);
         return b;

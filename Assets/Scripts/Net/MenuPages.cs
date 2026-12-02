@@ -36,5 +36,8 @@ namespace ProjectFrontier.Net
         public static bool IsVisible(MenuPage shown, MenuPage page) => shown == page;
         public static bool HomeContentVisible(MenuPage shown) => shown == MenuPage.Home;
         public static bool HudVisible(MenuPage shown) => shown == MenuPage.Game;
+
+        /// <summary>Gameplay HUD (status, energy, toolbar, hints) shows while a run is active or paused, never on the title/menus/end screens.</summary>
+        public static bool GameplayHudVisible(bool running, bool paused) => running || paused;
     }
 }
