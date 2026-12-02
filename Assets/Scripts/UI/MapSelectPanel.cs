@@ -6,15 +6,27 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// Map selection (#150), shown after a slot is chosen/created and before the run starts. Rows come from AreaCatalog; locked areas
-/// are greyed with their hint. Built once; texts are rewritten only on Open.
+/// Map selection (#150, UI kit #197), shown after a slot is chosen/created and before the run starts: wood-and-parchment
+/// framed card inside SafeRoot with three location cards driven by AreaCatalog and a BACK button. Unlocked areas are inviting
+/// clickable cards; locked areas are greyed/muted and non-clickable with their catalog hint. Layout constants live in
+/// MapSelectRules. Built once; states and texts are updated only on Open().
 /// </summary>
 public sealed class MapSelectPanel : MonoBehaviour
 {
+    private static readonly Color LockedCardTint = new Color(0.73f, 0.75f, 0.77f, 1f);
+    private static readonly Color LockedIconTint = new Color(0.55f, 0.57f, 0.60f, 0.75f);
+    private static readonly Color LockedNameColor = Color.Lerp(FrontierPalette.InkDark, FrontierPalette.ForgeSoot, 0.45f);
+    private static readonly Color CardPressedTint = new Color(0.78f, 0.78f, 0.78f, 1f);
+
     private Action<string> _onPick;
     private Action _onBack;
     private Button[] _buttons;
-    private TextMeshProUGUI[] _labels;
+    private Image[] _cardImages;
+    private Image[] _vignetteImages;
+    private Image[] _iconImages;
+    private TextMeshProUGUI[] _nameLabels;
+    private Image[] _statusImages;
+    private TextMeshProUGUI[] _statusLabels;
 
     public bool IsOpen => gameObject.activeSelf;
 
@@ -24,7 +36,10 @@ public sealed class MapSelectPanel : MonoBehaviour
         go.transform.SetParent(parent, false);
         var rt = (RectTransform)go.transform;
         rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.offsetMin = rt.offsetMax = Vector2.zero;
-        go.GetComponent<Image>().color = new Color(0.04f, 0.05f, 0.09f, 1f);
+        var scrim = go.GetComponent<Image>();
+        scrim.color = FrontierPalette.InkDark;
+        scrim.raycastTarget = true;
+        UiKit.Prewarm();
         var p = go.AddComponent<MapSelectPanel>();
         p._onPick = onPick;
         p._onBack = onBack;
@@ -35,7 +50,6 @@ public sealed class MapSelectPanel : MonoBehaviour
 
     public void Open()
     {
-        transform.SetAsLastSibling();
         var farm = FrontierFarmManager.Instance;
         int day = farm != null ? farm.CurrentDay : 1;
         for (int i = 0; i < AreaCatalog.All.Length; i++)
@@ -43,10 +57,33 @@ public sealed class MapSelectPanel : MonoBehaviour
             var a = AreaCatalog.All[i];
             bool open = AreaCatalog.IsUnlocked(a, day);
             _buttons[i].interactable = open;
-            _labels[i].text = open ? a.Name : a.Name + "\n" + AreaCatalog.Hint(a, day);
-            _labels[i].color = open ? Color.white : new Color(1f, 1f, 1f, 0.45f);
+
+            UiKit.StylePanel(_cardImages[i], dark: open);
+            _cardImages[i].color = open ? Color.white : LockedCardTint;
+
+            UiKit.StyleSlot(_vignetteImages[i], selected: open);
+            _iconImages[i].color = open ? Color.white : LockedIconTint;
+
+            _nameLabels[i].text = a.Name;
+            _nameLabels[i].color = open ? FrontierPalette.HearthGold : LockedNameColor;
+
+            if (open)
+            {
+                _statusImages[i].sprite = UiKit.ButtonSprite(UiButtonStyle.Primary);
+                _statusImages[i].type = Image.Type.Sliced;
+                _statusImages[i].pixelsPerUnitMultiplier = 0.5f;
+                _statusImages[i].color = Color.white;
+            }
+            else
+            {
+                UiKit.StyleSlot(_statusImages[i], selected: false);
+            }
+
+            _statusLabels[i].text = MapSelectRules.StatusText(a, day);
+            _statusLabels[i].color = FrontierPalette.CreamParchment;
         }
         gameObject.SetActive(true);
+        transform.SetAsLastSibling();
     }
 
     public bool Back()
@@ -60,41 +97,173 @@ public sealed class MapSelectPanel : MonoBehaviour
     private void Build()
     {
         Sprite solid = PixelArtFactory.GetSolidUiSprite();
-        MakeText("Title", new Vector2(0.5f, 0.88f), new Vector2(600f, 50f), 34f, "CHOOSE A MAP", transform);
-        int n = AreaCatalog.All.Length;
-        _buttons = new Button[n]; _labels = new TextMeshProUGUI[n];
-        for (int i = 0; i < n; i++)
-        {
-            string id = AreaCatalog.All[i].Id;
-            var go = new GameObject("Area_" + id, typeof(RectTransform), typeof(Image), typeof(Button));
-            go.transform.SetParent(transform, false);
-            var rt = (RectTransform)go.transform;
-            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.7f - i * 0.17f); rt.pivot = new Vector2(0.5f, 0.5f); rt.sizeDelta = new Vector2(420f, 80f);
-            var img = go.GetComponent<Image>(); img.sprite = solid; img.color = new Color(0.30f, 0.62f, 0.55f, 0.95f);
-            _buttons[i] = go.GetComponent<Button>();
-            var cb = _buttons[i].colors; cb.disabledColor = new Color(0.4f, 0.4f, 0.45f, 0.8f); _buttons[i].colors = cb;
-            _labels[i] = MakeText("Label", Vector2.zero, Vector2.zero, 24f, string.Empty, go.transform);
-            var lr = _labels[i].rectTransform; lr.anchorMin = Vector2.zero; lr.anchorMax = Vector2.one; lr.offsetMin = lr.offsetMax = Vector2.zero;
-            _buttons[i].onClick.AddListener(() => { gameObject.SetActive(false); _onPick?.Invoke(id); });
-        }
-        var back = new GameObject("Back", typeof(RectTransform), typeof(Image), typeof(Button));
-        back.transform.SetParent(transform, false);
-        var brt = (RectTransform)back.transform;
-        brt.anchorMin = brt.anchorMax = new Vector2(0.5f, 0.12f); brt.pivot = new Vector2(0.5f, 0.5f); brt.sizeDelta = new Vector2(240f, 56f);
-        var bi = back.GetComponent<Image>(); bi.sprite = solid; bi.color = new Color(0.16f, 0.18f, 0.26f, 0.9f);
-        var bl = MakeText("Label", Vector2.zero, Vector2.zero, 22f, "BACK", back.transform);
-        var blr = bl.rectTransform; blr.anchorMin = Vector2.zero; blr.anchorMax = Vector2.one; blr.offsetMin = blr.offsetMax = Vector2.zero;
-        back.GetComponent<Button>().onClick.AddListener(() => Back());
+        RectTransform safe = UiKit.SafeRoot(transform);
+
+        var cardGo = new GameObject("Card", typeof(RectTransform), typeof(Image));
+        cardGo.transform.SetParent(safe, false);
+        Place((RectTransform)cardGo.transform, Vector2.zero, new Vector2(MapSelectRules.CardWidth, MapSelectRules.CardHeight));
+        UiKit.StylePanel(cardGo.GetComponent<Image>(), dark: false);
+        Transform card = cardGo.transform;
+
+        MakeText("Title", new Vector2(0f, MapSelectRules.TitleY), new Vector2(MapSelectRules.InnerWidth, MapSelectRules.TitleHeight),
+            34f, MapSelectRules.TitleText, card, FrontierPalette.InkDark, TextAlignmentOptions.Center);
+
+        var divider = new GameObject("Divider", typeof(RectTransform), typeof(Image));
+        divider.transform.SetParent(card, false);
+        Place((RectTransform)divider.transform, new Vector2(0f, MapSelectRules.DividerY), new Vector2(MapSelectRules.InnerWidth, MapSelectRules.DividerHeight));
+        var divImg = divider.GetComponent<Image>();
+        divImg.sprite = solid; divImg.color = FrontierPalette.BrassBorder; divImg.raycastTarget = false;
+
+        BuildAreaCards(card);
+        BuildBackButton(card);
     }
 
-    private static TextMeshProUGUI MakeText(string name, Vector2 anchor, Vector2 size, float font, string text, Transform parent)
+    private void BuildAreaCards(Transform card)
+    {
+        int n = AreaCatalog.All.Length;
+        float cardW = MapSelectRules.AreaCardWidthFor(n);
+        _buttons = new Button[n];
+        _cardImages = new Image[n];
+        _vignetteImages = new Image[n];
+        _iconImages = new Image[n];
+        _nameLabels = new TextMeshProUGUI[n];
+        _statusImages = new Image[n];
+        _statusLabels = new TextMeshProUGUI[n];
+
+        for (int i = 0; i < n; i++)
+        {
+            int idx = i;
+            var area = AreaCatalog.All[i];
+            string id = area.Id;
+            float cx = MapSelectRules.AreaCardX(i, n);
+
+            var go = new GameObject("Area_" + id, typeof(RectTransform), typeof(Image), typeof(Button));
+            go.transform.SetParent(card, false);
+            Place((RectTransform)go.transform, new Vector2(cx, MapSelectRules.AreaCardY), new Vector2(cardW, MapSelectRules.AreaCardHeight));
+
+            var bg = go.GetComponent<Image>();
+            UiKit.StylePanel(bg, dark: true);
+            _cardImages[i] = bg;
+
+            var btn = go.GetComponent<Button>();
+            btn.targetGraphic = bg;
+            var colors = btn.colors;
+            colors.normalColor = Color.white;
+            colors.highlightedColor = Color.white;
+            colors.pressedColor = CardPressedTint;
+            colors.selectedColor = Color.white;
+            colors.disabledColor = Color.white;   // locked visuals are styled explicitly in Open()
+            btn.colors = colors;
+            btn.onClick.AddListener(() =>
+            {
+                if (!_buttons[idx].interactable) return;
+                SynthAudioManager.Instance?.PlayUiClick();
+                gameObject.SetActive(false);
+                _onPick?.Invoke(id);
+            });
+            _buttons[i] = btn;
+
+            // Art vignette box
+            var vignetteGo = new GameObject("Vignette", typeof(RectTransform), typeof(Image));
+            vignetteGo.transform.SetParent(go.transform, false);
+            Place((RectTransform)vignetteGo.transform, new Vector2(0f, MapSelectRules.AreaVignetteY),
+                new Vector2(MapSelectRules.AreaVignetteWidth, MapSelectRules.AreaVignetteHeight));
+            var vigImg = vignetteGo.GetComponent<Image>();
+            UiKit.StyleSlot(vigImg, selected: false);
+            vigImg.raycastTarget = false;
+            _vignetteImages[i] = vigImg;
+
+            var iconGo = new GameObject("Icon", typeof(RectTransform), typeof(Image));
+            iconGo.transform.SetParent(vignetteGo.transform, false);
+            var iconImg = iconGo.GetComponent<Image>();
+            Sprite sprite = AreaSprite(id);
+            iconImg.sprite = sprite;
+            iconImg.preserveAspect = true;
+            iconImg.raycastTarget = false;
+            Place((RectTransform)iconGo.transform, Vector2.zero, ScaledSpriteSize(sprite));
+            _iconImages[i] = iconImg;
+
+            // Area title
+            _nameLabels[i] = MakeText("Name", new Vector2(0f, MapSelectRules.AreaNameY),
+                new Vector2(MapSelectRules.AreaNameWidth, MapSelectRules.AreaNameHeight),
+                26f, area.Name, go.transform, FrontierPalette.HearthGold, TextAlignmentOptions.Center);
+
+            // Bottom action CTA (unlocked) / hint pill (locked)
+            var statusGo = new GameObject("Status", typeof(RectTransform), typeof(Image));
+            statusGo.transform.SetParent(go.transform, false);
+            Place((RectTransform)statusGo.transform, new Vector2(0f, MapSelectRules.AreaStatusY),
+                new Vector2(MapSelectRules.AreaStatusWidth, MapSelectRules.AreaStatusHeight));
+            var statusImg = statusGo.GetComponent<Image>();
+            UiKit.StyleSlot(statusImg, selected: false);
+            statusImg.raycastTarget = false;
+            _statusImages[i] = statusImg;
+
+            var statusText = MakeText("Label", Vector2.zero,
+                new Vector2(MapSelectRules.AreaStatusWidth, MapSelectRules.AreaStatusHeight),
+                22f, string.Empty, statusGo.transform, FrontierPalette.CreamParchment, TextAlignmentOptions.Center);
+            StretchFill(statusText.rectTransform);
+            _statusLabels[i] = statusText;
+        }
+    }
+
+    private void BuildBackButton(Transform card)
+    {
+        var go = new GameObject("Back", typeof(RectTransform), typeof(Image), typeof(Button));
+        go.transform.SetParent(card, false);
+        Place((RectTransform)go.transform, new Vector2(MapSelectRules.BackX, MapSelectRules.BackY),
+            new Vector2(MapSelectRules.BackButtonWidth, MapSelectRules.BackButtonHeight));
+        var label = MakeText("Label", Vector2.zero, new Vector2(MapSelectRules.BackButtonWidth, MapSelectRules.BackButtonHeight),
+            24f, MapSelectRules.BackLabel, go.transform, FrontierPalette.CreamParchment, TextAlignmentOptions.Center);
+        StretchFill(label.rectTransform);
+        var btn = go.GetComponent<Button>();
+        UiKit.StyleButton(btn, UiButtonStyle.Secondary, enforceTouchHeight: true);
+        btn.onClick.AddListener(() => { SynthAudioManager.Instance?.PlayUiClick(); Back(); });
+    }
+
+    private static Sprite AreaSprite(string id)
+    {
+        switch (id)
+        {
+            case AreaCatalog.FarmId: return PixelArtFactory.GetCottageSprite();
+            case "dungeon": return PixelArtFactory.GetRuinsGateSprite();
+            case "woods": return PixelArtFactory.GetPineTreeSprite();
+            default: return PixelArtFactory.GetLanternPostSprite();
+        }
+    }
+
+    private static Vector2 ScaledSpriteSize(Sprite sprite)
+    {
+        if (sprite == null || sprite.rect.width <= 0f || sprite.rect.height <= 0f)
+            return new Vector2(MapSelectRules.IconMaxHeight, MapSelectRules.IconMaxHeight);
+        float scale = Mathf.Max(1f, Mathf.Floor(Mathf.Min(
+            MapSelectRules.IconMaxWidth / sprite.rect.width,
+            MapSelectRules.IconMaxHeight / sprite.rect.height)));
+        return new Vector2(sprite.rect.width * scale, sprite.rect.height * scale);
+    }
+
+    private static void Place(RectTransform rt, Vector2 pos, Vector2 size)
+    {
+        rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
+        rt.pivot = new Vector2(0.5f, 0.5f);
+        rt.anchoredPosition = pos;
+        rt.sizeDelta = size;
+    }
+
+    private static void StretchFill(RectTransform rt)
+    {
+        rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one;
+        rt.offsetMin = rt.offsetMax = Vector2.zero;
+    }
+
+    private static TextMeshProUGUI MakeText(string name, Vector2 pos, Vector2 size, float font, string text, Transform parent, Color color, TextAlignmentOptions align)
     {
         var go = new GameObject(name, typeof(RectTransform));
         go.transform.SetParent(parent, false);
         var t = go.AddComponent<TextMeshProUGUI>();
-        t.fontSize = font; t.alignment = TextAlignmentOptions.Center; t.color = Color.white; t.raycastTarget = false; t.text = text;
-        t.enableWordWrapping = false;
-        var rt = t.rectTransform; rt.anchorMin = rt.anchorMax = anchor; rt.pivot = new Vector2(0.5f, 0.5f); rt.sizeDelta = size;
+        t.fontSize = font; t.alignment = align; t.color = color; t.raycastTarget = false; t.text = text;
+        t.textWrappingMode = TextWrappingModes.NoWrap;
+        UiKit.ApplyFont(t);
+        Place(t.rectTransform, pos, size);
         return t;
     }
 }
