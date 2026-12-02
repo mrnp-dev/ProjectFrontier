@@ -61,5 +61,57 @@ namespace ProjectFrontier.Net.Tests
             Assert.AreEqual(UiKitMetrics.MinTouch, UiKitMetrics.TouchHeight(38f));
             Assert.AreEqual(120f, UiKitMetrics.TouchHeight(120f));
         }
+
+        [TestCase(1280f, 720f)]   // 16:9
+        [TestCase(1413f, 652f)]   // ~20:9 (1560x720 at match 0.5)
+        [TestCase(1287f, 596f)]   // ~20:9 with notch + gesture bar safe-area insets
+        public void CreationCardFitsPhoneAndDesktopSafeAreas(float availWidth, float availHeight)
+        {
+            Assert.IsTrue(CharacterCreationRules.CardFits(availWidth, availHeight), $"{availWidth}x{availHeight}");
+        }
+
+        [Test] public void CreationCardRejectsTooSmallSafeArea()
+        {
+            Assert.IsFalse(CharacterCreationRules.CardFits(900f, 720f));
+            Assert.IsFalse(CharacterCreationRules.CardFits(1280f, 540f));
+        }
+
+        [Test] public void CreationControlsMeetMinTouchStayInsideCardAndKeepGaps()
+        {
+            Assert.AreEqual(UiKitMetrics.MinTouch, CharacterCreationRules.NameFieldHeight);
+            Assert.AreEqual(UiKitMetrics.MinTouch, CharacterCreationRules.LookRowHeight);
+            Assert.AreEqual(UiKitMetrics.MinTouch, CharacterCreationRules.LookArrowWidth);
+            Assert.AreEqual(UiKitMetrics.MinTouch, CharacterCreationRules.ActionButtonHeight);
+
+            Assert.IsTrue(CharacterCreationRules.InsideInnerBounds(0f, CharacterCreationRules.TitleY, CharacterCreationRules.InnerWidth, CharacterCreationRules.TitleHeight));
+            Assert.IsTrue(CharacterCreationRules.InsideInnerBounds(0f, CharacterCreationRules.DividerY, CharacterCreationRules.InnerWidth, CharacterCreationRules.DividerHeight));
+            Assert.IsTrue(CharacterCreationRules.InsideInnerBounds(CharacterCreationRules.PreviewX, CharacterCreationRules.PreviewY, CharacterCreationRules.PreviewWidth, CharacterCreationRules.PreviewHeight));
+            Assert.IsTrue(CharacterCreationRules.InsideInnerBounds(CharacterCreationRules.RightColX, CharacterCreationRules.NameLabelY, CharacterCreationRules.RightColWidth, CharacterCreationRules.LabelHeight));
+            Assert.IsTrue(CharacterCreationRules.InsideInnerBounds(CharacterCreationRules.RightColX, CharacterCreationRules.NameFieldY, CharacterCreationRules.RightColWidth, CharacterCreationRules.NameFieldHeight));
+            Assert.IsTrue(CharacterCreationRules.InsideInnerBounds(CharacterCreationRules.RightColX, CharacterCreationRules.MessageY, CharacterCreationRules.RightColWidth, CharacterCreationRules.MessageHeight));
+            Assert.IsTrue(CharacterCreationRules.InsideInnerBounds(CharacterCreationRules.RightColX, CharacterCreationRules.LookLabelY, CharacterCreationRules.RightColWidth, CharacterCreationRules.LabelHeight));
+            Assert.IsTrue(CharacterCreationRules.InsideInnerBounds(CharacterCreationRules.LookPrevX, CharacterCreationRules.LookRowY, CharacterCreationRules.LookArrowWidth, CharacterCreationRules.LookRowHeight));
+            Assert.IsTrue(CharacterCreationRules.InsideInnerBounds(CharacterCreationRules.LookDisplayX, CharacterCreationRules.LookRowY, CharacterCreationRules.LookDisplayWidth, CharacterCreationRules.LookRowHeight));
+            Assert.IsTrue(CharacterCreationRules.InsideInnerBounds(CharacterCreationRules.LookNextX, CharacterCreationRules.LookRowY, CharacterCreationRules.LookArrowWidth, CharacterCreationRules.LookRowHeight));
+            Assert.IsTrue(CharacterCreationRules.InsideInnerBounds(CharacterCreationRules.BackX, CharacterCreationRules.BottomRowY, CharacterCreationRules.ActionButtonWidth, CharacterCreationRules.ActionButtonHeight));
+            Assert.IsTrue(CharacterCreationRules.InsideInnerBounds(CharacterCreationRules.CreateX, CharacterCreationRules.BottomRowY, CharacterCreationRules.ActionButtonWidth, CharacterCreationRules.ActionButtonHeight));
+
+            // Vertical gaps (>= UiKitMetrics.Gap)
+            Assert.GreaterOrEqual(CharacterCreationRules.VerticalGap(CharacterCreationRules.TitleY, CharacterCreationRules.TitleHeight, CharacterCreationRules.DividerY, CharacterCreationRules.DividerHeight), UiKitMetrics.Gap);
+            Assert.GreaterOrEqual(CharacterCreationRules.VerticalGap(CharacterCreationRules.DividerY, CharacterCreationRules.DividerHeight, CharacterCreationRules.PreviewY, CharacterCreationRules.PreviewHeight), UiKitMetrics.SectionGap);
+            Assert.GreaterOrEqual(CharacterCreationRules.VerticalGap(CharacterCreationRules.DividerY, CharacterCreationRules.DividerHeight, CharacterCreationRules.NameLabelY, CharacterCreationRules.LabelHeight), UiKitMetrics.SectionGap);
+            Assert.GreaterOrEqual(CharacterCreationRules.VerticalGap(CharacterCreationRules.NameLabelY, CharacterCreationRules.LabelHeight, CharacterCreationRules.NameFieldY, CharacterCreationRules.NameFieldHeight), UiKitMetrics.Gap);
+            Assert.GreaterOrEqual(CharacterCreationRules.VerticalGap(CharacterCreationRules.NameFieldY, CharacterCreationRules.NameFieldHeight, CharacterCreationRules.MessageY, CharacterCreationRules.MessageHeight), UiKitMetrics.Gap);
+            Assert.GreaterOrEqual(CharacterCreationRules.VerticalGap(CharacterCreationRules.MessageY, CharacterCreationRules.MessageHeight, CharacterCreationRules.LookLabelY, CharacterCreationRules.LabelHeight), UiKitMetrics.SectionGap);
+            Assert.GreaterOrEqual(CharacterCreationRules.VerticalGap(CharacterCreationRules.LookLabelY, CharacterCreationRules.LabelHeight, CharacterCreationRules.LookRowY, CharacterCreationRules.LookRowHeight), UiKitMetrics.Gap);
+            Assert.GreaterOrEqual(CharacterCreationRules.VerticalGap(CharacterCreationRules.PreviewY, CharacterCreationRules.PreviewHeight, CharacterCreationRules.BottomRowY, CharacterCreationRules.ActionButtonHeight), UiKitMetrics.SectionGap);
+            Assert.GreaterOrEqual(CharacterCreationRules.VerticalGap(CharacterCreationRules.LookRowY, CharacterCreationRules.LookRowHeight, CharacterCreationRules.BottomRowY, CharacterCreationRules.ActionButtonHeight), UiKitMetrics.SectionGap);
+
+            // Horizontal gaps (>= UiKitMetrics.Gap)
+            Assert.GreaterOrEqual(CharacterCreationRules.HorizontalGap(CharacterCreationRules.PreviewX, CharacterCreationRules.PreviewWidth, CharacterCreationRules.RightColX, CharacterCreationRules.RightColWidth), UiKitMetrics.SectionGap);
+            Assert.GreaterOrEqual(CharacterCreationRules.HorizontalGap(CharacterCreationRules.LookPrevX, CharacterCreationRules.LookArrowWidth, CharacterCreationRules.LookDisplayX, CharacterCreationRules.LookDisplayWidth), UiKitMetrics.Gap);
+            Assert.GreaterOrEqual(CharacterCreationRules.HorizontalGap(CharacterCreationRules.LookDisplayX, CharacterCreationRules.LookDisplayWidth, CharacterCreationRules.LookNextX, CharacterCreationRules.LookArrowWidth), UiKitMetrics.Gap);
+            Assert.GreaterOrEqual(CharacterCreationRules.HorizontalGap(CharacterCreationRules.BackX, CharacterCreationRules.ActionButtonWidth, CharacterCreationRules.CreateX, CharacterCreationRules.ActionButtonWidth), UiKitMetrics.SectionGap);
+        }
     }
 }

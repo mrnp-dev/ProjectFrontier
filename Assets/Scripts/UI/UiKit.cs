@@ -110,7 +110,7 @@ namespace ProjectFrontier
             colors.highlightedColor = Color.white;
             colors.pressedColor = new Color(0.72f, 0.72f, 0.72f, 1f);
             colors.selectedColor = Color.white;
-            colors.disabledColor = new Color(1f, 1f, 1f, 0.45f);
+            colors.disabledColor = new Color(0.48f, 0.50f, 0.50f, 1f);
             b.colors = colors;
             ApplyFont(b.GetComponentInChildren<TMP_Text>());
             if (enforceTouchHeight && b.transform is RectTransform rt)

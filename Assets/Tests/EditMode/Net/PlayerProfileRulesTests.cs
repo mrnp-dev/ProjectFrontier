@@ -56,5 +56,20 @@ namespace ProjectFrontier.Net.Tests
 
         [TestCase(-1, 0), TestCase(0, 0), TestCase(3, 3), TestCase(4, 0), TestCase(99, 0)]
         public void ClampLook(int input, int expected) => Assert.AreEqual(expected, PlayerProfileRules.ClampLook(input));
+
+        [TestCase(0, 1, 1), TestCase(3, 1, 0), TestCase(0, -1, 3), TestCase(2, -1, 1),
+         TestCase(0, 0, 0), TestCase(0, -5, 3), TestCase(1, 4, 1), TestCase(-1, 1, 1), TestCase(99, -1, 3)]
+        public void StepLook_WrapsCleanly(int current, int delta, int expected)
+            => Assert.AreEqual(expected, PlayerProfileRules.StepLook(current, delta));
+
+        [TestCase(0, "Tan"), TestCase(1, "Sky"), TestCase(2, "Sage"), TestCase(3, "Lilac"),
+         TestCase(-1, "Tan"), TestCase(4, "Tan"), TestCase(99, "Tan")]
+        public void LookName_ReturnsExpectedLabelAndFallsBack(int look, string expected)
+            => Assert.AreEqual(expected, PlayerProfileRules.LookName(look));
+
+        [TestCase(null, "Farmer"), TestCase("", "Farmer"), TestCase("   ", "Farmer"),
+         TestCase("Mira", "Mira"), TestCase("  Mira  ", "Mira"), TestCase("A", "A")]
+        public void PreviewName_FallsBackToDefaultOnlyWhenBlank(string input, string expected)
+            => Assert.AreEqual(expected, PlayerProfileRules.PreviewName(input));
     }
 }
