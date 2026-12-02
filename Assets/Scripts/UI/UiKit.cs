@@ -34,10 +34,23 @@ namespace ProjectFrontier
                 _fontTried = true;
                 var f = Resources.Load<Font>("UiKit/PixelifySans");
                 if (f != null) _font = TMP_FontAsset.CreateFontAsset(f);
-                if (_font != null) _font.name = "PixelifySans (runtime)";
+                if (_font != null) { _font.name = "PixelifySans (runtime)"; _font.hideFlags = HideFlags.HideAndDontSave; }
                 return _font;
             }
         }
+
+        private const string PrewarmChars = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~\u00B7\u2026\u2013\u2014";
+
+        /// <summary>Loads the font and pre-adds printable ASCII to the dynamic atlas so first open of a screen does not rasterise glyphs mid-frame. Call once at startup.</summary>
+        public static void Prewarm()
+        {
+            if (_prewarmed) return;
+            _prewarmed = true;
+            var f = Font;
+            if (f != null) f.TryAddCharacters(PrewarmChars, out _);
+        }
+
+        private static bool _prewarmed;
 
         public static void ApplyFont(TMP_Text t)
         {
@@ -127,7 +140,7 @@ namespace ProjectFrontier
         private static Sprite Get(string key, Color ink, Color frame, Color inner, Color fill)
         {
             if (Sprites.TryGetValue(key, out var cached) && cached != null) return cached;
-            var tex = new Texture2D(Tex, Tex, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp, name = "UiKit_" + key };
+            var tex = new Texture2D(Tex, Tex, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp, name = "UiKit_" + key, hideFlags = HideFlags.HideAndDontSave };
             for (int y = 0; y < Tex; y++)
             {
                 for (int x = 0; x < Tex; x++)
@@ -142,6 +155,7 @@ namespace ProjectFrontier
             tex.Apply(false, true);
             var sprite = Sprite.Create(tex, new Rect(0, 0, Tex, Tex), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(Border, Border, Border, Border));
             sprite.name = "UiKit_" + key;
+            sprite.hideFlags = HideFlags.HideAndDontSave;
             Sprites[key] = sprite;
             return sprite;
         }

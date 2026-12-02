@@ -36,6 +36,7 @@
   - `CinemachineBrain` + `CinemachineCamera` driven by `FrontierCameraRig` (title orbit pan vs. clamped player follow in `[-4.2, -2.2]` to `[4.2, 2.2]`).
 - **UI Canvas (`FrontierShellUI.cs`):**
   - `Screen Space - Overlay` at **native device resolution** so chatbox text, buttons, and HUD stay crisp on 1080p+ screens while the pixel world renders cheaply at `480x270`.
+  - Canvas scaler reference is 1280x720 (match 0.5). `UiKitMetrics.MinTouch` = 84 canvas units = 48 dp on a ~411 dp-tall phone (720 / 411 x 48); this is an assumption from Android guidance, not a measured device value.
   - Floating world prompts use crisp pixel-art sprites (e.g., `ui_talk_bubble`) or UI-layer popups rather than downsampled world-space text.
 
 ### Runtime Graphics Preset Matrix (`GraphicsSettingsManager.cs`)

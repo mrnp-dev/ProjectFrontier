@@ -21,6 +21,14 @@ namespace ProjectFrontier.Net
         /// <summary>Two back presses within this many seconds quit.</summary>
         public const double BackQuitWindowSeconds = 2.0;
 
+        /// <summary>Canvas-unit layout. ReferenceHeight 640 is the shortest canvas height at ~20:9 (720 / sqrt(2.22 / 1.78)), the worst case for percent anchors: vertical anchors of the button stack and the status line, and button heights.</summary>
+        public const float PlayAnchorY = 0.385f, SettingsAnchorY = 0.24f, QuitAnchorY = 0.095f, StatusAnchorY = 0.49f;
+        public const float PlayHeight = 84f, SecondaryHeight = 84f, StatusHeight = 32f, ReferenceHeight = 640f;
+
+        /// <summary>Gap in canvas units between two stacked buttons given their centre anchors and heights.</summary>
+        public static float StackGap(float upperAnchor, float upperHeight, float lowerAnchor, float lowerHeight)
+            => (upperAnchor - lowerAnchor) * ReferenceHeight - (upperHeight + lowerHeight) * 0.5f;
+
         public static bool CanPlay(ConnectionState state) => state == ConnectionState.Online || state == ConnectionState.Degraded;
 
         public static string PlayLabel(bool hasProgress) => hasProgress ? "CONTINUE" : "PLAY";

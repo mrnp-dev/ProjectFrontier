@@ -25,6 +25,21 @@ namespace ProjectFrontier.Net.Tests
             Assert.LessOrEqual(UiKitMetrics.HotbarSlotSize(avail, 9), UiKitMetrics.MaxHotbarSlot);
         }
 
+        [Test] public void HomeButtonsMeetTouchMinimumAndKeepAGap()
+        {
+            Assert.GreaterOrEqual(HomeScreenRules.PlayHeight, UiKitMetrics.MinTouch);
+            Assert.GreaterOrEqual(HomeScreenRules.SecondaryHeight, UiKitMetrics.MinTouch);
+            Assert.GreaterOrEqual(HomeScreenRules.StackGap(HomeScreenRules.PlayAnchorY, HomeScreenRules.PlayHeight, HomeScreenRules.SettingsAnchorY, HomeScreenRules.SecondaryHeight), UiKitMetrics.Gap);
+            Assert.GreaterOrEqual(HomeScreenRules.StackGap(HomeScreenRules.SettingsAnchorY, HomeScreenRules.SecondaryHeight, HomeScreenRules.QuitAnchorY, HomeScreenRules.SecondaryHeight), UiKitMetrics.Gap);
+        }
+
+        [Test] public void HomeStatusChipClearsPlayButton()
+        {
+            float playTop = HomeScreenRules.PlayAnchorY * HomeScreenRules.ReferenceHeight + HomeScreenRules.PlayHeight * 0.5f;
+            float chipBottom = HomeScreenRules.StatusAnchorY * HomeScreenRules.ReferenceHeight - HomeScreenRules.StatusHeight * 0.5f;
+            Assert.GreaterOrEqual(chipBottom - playTop, UiKitMetrics.Gap);
+        }
+
         [Test] public void NarrowWidthDoesNotFit() => Assert.IsFalse(UiKitMetrics.HotbarFits(600f, 9));
         [Test] public void SlotSizeIsCapped() => Assert.AreEqual(UiKitMetrics.MaxHotbarSlot, UiKitMetrics.HotbarSlotSize(5000f, 4));
         [Test] public void DegenerateInputsGiveZero()
