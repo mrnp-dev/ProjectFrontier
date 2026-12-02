@@ -136,16 +136,18 @@ Each PR: run the game, before/after screenshots at 20:9 and 16:9, `pf-compile-ch
 
 Hotbar icons and portraits depend on art (Raifer or procedural); order 3 and 5 can start with placeholder procedural icons.
 
-## 7. Product questions for the owner
+## 7. Product questions for the owner: decisions (2026-12-02)
 
-1. Art: should Raifer draw the 9-slice panel/button kit and icons, or do we use procedural placeholders first?
-2. Font: OK with Pixelify Sans (OFL 1.1) for all text, Silkscreen for the logo?
-3. Hotbar size on phone: 5 tools plus BAG (as now), or more?
-4. Is the debug perf overlay to be hidden by default in all builds, or only release?
-5. Quest line and rank/XP: OK to move into Guild/pause instead of the HUD?
-6. Character creation: only name and colour for now, or add hair/shirt styles? (Changes save fields, not covered here.)
-7. Should GFX quality stay one tap away, or live only in Pause > Settings?
-8. Carry-over (4): should the first-time hint card be skipped when the HUD first appears?
+All eight questions are answered; the plan above is amended as follows.
+
+1. Art: **procedural placeholders first**; Raifer's art is swapped in later through the same sprite slots (`UiKit`).
+2. Font: **Pixelify Sans OK** (OFL 1.1). Silkscreen for the logo is optional and not part of step 0.
+3. Hotbar: **keeps 8 tools** (replaces "six cells max" in section 4); must be verified to fit phone widths. Step 0 adds `UiKitMetrics.HotbarFits` with EditMode tests for 16:9 and ~20:9 with notch insets (8 tools + BAG = 9 cells; each cell stays at least the 48 dp touch size).
+4. Debug perf overlay: **hidden by default** (it is already opt-in via PlayerPrefs `frontier_perf_overlay`; the HUD step verifies it is off on fresh installs).
+5. Quest line and rank/XP: **move to Guild/Pause**.
+6. Character creation: **name and colour only** for now.
+7. GFX quality: **only in Settings** (removed from the HUD).
+8. First-time Loading hint card: **must NOT be skipped**; the HUD step fixes the hint timers so it shows the first time the HUD appears.
 
 ## 8. Not verified
 
