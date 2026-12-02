@@ -60,6 +60,10 @@ namespace ProjectFrontier.Net
         public static ConflictAction AfterBackup(ConflictAction action, bool backupOk)
             => action == ConflictAction.BackupThenSwitch && !backupOk ? ConflictAction.KeepGuest : action;
 
+        /// <summary>Message after a BackupThenSwitch attempt: null (normal status) when it went ahead, else the backup-failed text.</summary>
+        public static string MessageAfterSwitch(ConflictAction finalAction)
+            => finalAction == ConflictAction.KeepGuest ? BackupFailedMessage : null;
+
         public static string AccountLabel(bool linked) => linked ? "Signed in with Play Games" : "Guest";
         public static string ButtonLabel(bool linked) => linked ? "PLAY GAMES LINKED" : "LINK PLAY GAMES";
 

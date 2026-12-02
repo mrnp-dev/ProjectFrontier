@@ -34,6 +34,19 @@ namespace ProjectFrontier.Net.Tests
             Assert.AreEqual(ConflictAction.AskConfirm, AccountLinkRules.AfterBackup(ConflictAction.AskConfirm, false));
         }
 
+        [Test] public void MessageAfterSwitch_UsesBackupFailedOnlyOnFallback()
+        {
+            Assert.AreEqual(AccountLinkRules.BackupFailedMessage, AccountLinkRules.MessageAfterSwitch(ConflictAction.KeepGuest));
+            Assert.IsNull(AccountLinkRules.MessageAfterSwitch(ConflictAction.BackupThenSwitch));
+        }
+
+        [Test] public void NullLinker_FallsBackToStub()
+        {
+            var saved = PlayGamesLinker.Current;
+            try { PlayGamesLinker.Current = null; Assert.IsNotNull(PlayGamesLinker.Get()); Assert.IsFalse(PlayGamesLinker.Get().IsLinked); }
+            finally { PlayGamesLinker.Current = saved; }
+        }
+
         [Test] public void Stub_IsNotLinked_AndNotAvailable()
         {
             var s = new StubPlayGamesLinker();

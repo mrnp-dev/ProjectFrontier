@@ -23,5 +23,10 @@ namespace ProjectFrontier.Net
     {
         /// <summary>Slice 3 replaces this at startup.</summary>
         public static IPlayGamesLinker Current = new StubPlayGamesLinker();
+
+        private static readonly IPlayGamesLinker Fallback = new StubPlayGamesLinker();
+
+        /// <summary>Current, or the stub if something set it to null.</summary>
+        public static IPlayGamesLinker Get() => Current ?? Fallback;
     }
 }

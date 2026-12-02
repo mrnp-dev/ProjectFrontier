@@ -14,6 +14,7 @@ public sealed class AccountSection : MonoBehaviour
     private TextMeshProUGUI _status, _linkLabel, _keepLabel, _loadLabel;
     private float _confirmUntil;
     private bool _busy;
+    private Coroutine _confirmReset;
 
     public static AccountSection Create(Button template, float top)
     {
@@ -70,12 +71,13 @@ public sealed class AccountSection : MonoBehaviour
         _keep.gameObject.SetActive(on); _load.gameObject.SetActive(on);
         _link.gameObject.SetActive(!on);
         _confirmUntil = 0f;
+        if (_confirmReset != null) { StopCoroutine(_confirmReset); _confirmReset = null; }
         if (_loadLabel != null) _loadLabel.text = "LOAD PLAY GAMES SAVE";
     }
 
     private void Refresh(string message)
     {
-        bool linked = PlayGamesLinker.Current.IsLinked;
+        bool linked = PlayGamesLinker.Get().IsLinked;
         _status.text = message ?? AccountLinkRules.AccountLabel(linked);
         _linkLabel.text = AccountLinkRules.ButtonLabel(linked);
         _link.interactable = !linked && !_busy;
@@ -86,7 +88,7 @@ public sealed class AccountSection : MonoBehaviour
         if (_busy) return;
         SynthAudioManager.Instance?.PlayUiClick();
         _busy = true; _link.interactable = false;
-        LinkOutcome o = await PlayGamesLinker.Current.LinkAsync();
+        LinkOutcome o = await PlayGamesLinker.Get().LinkAsync();
         _busy = false;
         if (this == null) return;
         if (o == LinkOutcome.ConflictAlreadyLinked) { ShowConflict(true); Refresh(AccountLinkRules.Message(o)); return; }
@@ -95,9 +97,18 @@ public sealed class AccountSection : MonoBehaviour
 
     private void OnKeep()
     {
+        if (_busy) return;
         SynthAudioManager.Instance?.PlayUiClick();
         ShowConflict(false);
         Refresh(AccountLinkRules.Message(LinkOutcome.Cancelled));
+    }
+
+    private System.Collections.IEnumerator ResetConfirm()
+    {
+        yield return new WaitForSecondsRealtime(SignOutRules.ConfirmWindowSeconds);
+        _confirmUntil = 0f;
+        _confirmReset = null;
+        if (_loadLabel != null) _loadLabel.text = "LOAD PLAY GAMES SAVE";
     }
 
     private async void OnLoad()
@@ -110,14 +121,16 @@ public sealed class AccountSection : MonoBehaviour
         {
             _confirmUntil = Time.unscaledTime + SignOutRules.ConfirmWindowSeconds;
             _loadLabel.text = AccountLinkRules.ArmedReplaceLabel;
+            if (_confirmReset != null) StopCoroutine(_confirmReset);
+            _confirmReset = StartCoroutine(ResetConfirm());
             return;
         }
         _busy = true;
-        bool ok = await PlayGamesLinker.Current.BackupAndSwitchAsync();
+        bool ok = await PlayGamesLinker.Get().BackupAndSwitchAsync();
         _busy = false;
         if (this == null) return;
         a = AccountLinkRules.AfterBackup(a, ok);
         ShowConflict(false);
-        Refresh(a == ConflictAction.KeepGuest ? AccountLinkRules.SwitchUnavailableMessage : null);
+        Refresh(AccountLinkRules.MessageAfterSwitch(a));
     }
 }
