@@ -14,6 +14,8 @@ namespace ProjectFrontier.Net
         public const int LookCount = 4;
         public const string DefaultName = "Farmer";
 
+        private static readonly string[] LookNames = { "Tan", "Sky", "Sage", "Lilac" };
+
         public static string Trim(string name) => name == null ? string.Empty : name.Trim();
 
         public static NameCheck Check(string name)
@@ -55,5 +57,23 @@ namespace ProjectFrontier.Net
         public static bool HasProfile(string saved) => !string.IsNullOrEmpty(saved);
 
         public static int ClampLook(int look) => look < 0 || look >= LookCount ? 0 : look;
+
+        /// <summary>Steps the look index by <paramref name="delta"/> with wraparound inside [0, LookCount - 1]. Out-of-range inputs clamp to 0 first.</summary>
+        public static int StepLook(int current, int delta)
+        {
+            int baseLook = ClampLook(current);
+            int offset = delta % LookCount;
+            return (baseLook + offset + LookCount) % LookCount;
+        }
+
+        /// <summary>Human-readable label for a look index; unknown values fall back to look 0.</summary>
+        public static string LookName(int look) => LookNames[ClampLook(look)];
+
+        /// <summary>Live preview caption while typing: trimmed text when non-empty, otherwise <see cref="DefaultName"/>.</summary>
+        public static string PreviewName(string input)
+        {
+            string trimmed = Trim(input);
+            return trimmed.Length > 0 ? trimmed : DefaultName;
+        }
     }
 }
