@@ -207,6 +207,7 @@ namespace ProjectFrontier
         }
 
         private bool _homeSettingsOpen;
+        public bool HomeSettingsOpen => _homeSettingsOpen;
 
         /// <summary>Home screen (#147): shows the existing settings panel over the title.</summary>
         public void OpenSettingsFromHome()
