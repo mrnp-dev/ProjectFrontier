@@ -22,8 +22,8 @@ namespace ProjectFrontier.Net
         public const double BackQuitWindowSeconds = 2.0;
 
         /// <summary>Canvas-unit layout. ReferenceHeight 640 is the shortest canvas height at ~20:9 (720 / sqrt(2.22 / 1.78)), the worst case for percent anchors: vertical anchors of the button stack and the status line, and button heights.</summary>
-        public const float PlayAnchorY = 0.385f, SettingsAnchorY = 0.24f, QuitAnchorY = 0.095f, StatusAnchorY = 0.49f;
-        public const float PlayHeight = 84f, SecondaryHeight = 84f, StatusHeight = 32f, ReferenceHeight = 640f;
+        public const float PlayAnchorY = 0.37f, SettingsAnchorY = 0.225f, QuitAnchorY = 0.08f, StatusAnchorY = 0.469f;
+        public const float PlayHeight = 84f, SecondaryHeight = 84f, StatusHeight = 24f, BannerAnchorY = 0.62f, BannerHeight = 150f, ReferenceHeight = 640f;
 
         /// <summary>Gap in canvas units between two stacked buttons given their centre anchors and heights.</summary>
         public static float StackGap(float upperAnchor, float upperHeight, float lowerAnchor, float lowerHeight)
