@@ -45,21 +45,29 @@ public sealed class HomeScreenHud : MonoBehaviour
         _content = (RectTransform)cgo.transform;
         _content.anchorMin = Vector2.zero; _content.anchorMax = Vector2.one; _content.offsetMin = _content.offsetMax = Vector2.zero;
         if (shell.titleStartButton != null) shell.titleStartButton.gameObject.SetActive(false); // replaced by PLAY below
+        UiKit.Prewarm();
         Sprite solid = PixelArtFactory.GetSolidUiSprite();
 
-        _play = MakeButton("PlayButton", solid, new Vector2(0.5f, 0.34f), new Vector2(360f, 72f), 30f, new Color(0.30f, 0.62f, 0.55f, 0.95f), out _playLabel);
+        _play = MakeButton("PlayButton", solid, new Vector2(0.5f, HomeScreenRules.PlayAnchorY), new Vector2(380f, HomeScreenRules.PlayHeight), 34f, Color.white, out _playLabel);
+        UiKit.StyleButton(_play, UiButtonStyle.Primary);
         _play.onClick.AddListener(OnPlay);
         _slots = SaveSlotsPanel.Create(transform, SaveSlots.Active, ShowMap);
         _map = MapSelectPanel.Create(transform, OnAreaPicked, OnMapBack);
         _autoStart = SaveSlots.AutoStartAfterReload; SaveSlots.AutoStartAfterReload = false;
-        Button settings = MakeButton("SettingsButton", solid, new Vector2(0.5f, 0.22f), new Vector2(360f, 60f), 22f, new Color(0.16f, 0.18f, 0.26f, 0.9f), out var sl);
+        Button settings = MakeButton("SettingsButton", solid, new Vector2(0.5f, HomeScreenRules.SettingsAnchorY), new Vector2(380f, HomeScreenRules.SecondaryHeight), 26f, Color.white, out var sl);
+        UiKit.StyleButton(settings, UiButtonStyle.Secondary);
         sl.text = "SETTINGS";
         settings.onClick.AddListener(() => { SynthAudioManager.Instance?.PlayUiClick(); _shell.OpenSettingsFromHome(); });
-        Button quit = MakeButton("QuitButton", solid, new Vector2(0.5f, 0.12f), new Vector2(360f, 60f), 22f, new Color(0.16f, 0.18f, 0.26f, 0.9f), out var ql);
+        Button quit = MakeButton("QuitButton", solid, new Vector2(0.5f, HomeScreenRules.QuitAnchorY), new Vector2(380f, HomeScreenRules.SecondaryHeight), 26f, Color.white, out var ql);
+        UiKit.StyleButton(quit, UiButtonStyle.Secondary);
         ql.text = "QUIT";
         quit.onClick.AddListener(DoQuit);
 
-        _status = MakeText("StatusText", new Vector2(0.5f, 0.44f), new Vector2(760f, 34f), 20f, TextAlignmentOptions.Center);
+        var chip = new GameObject("StatusChip", typeof(RectTransform), typeof(Image));
+        chip.transform.SetParent(_content, false);
+        var cr = (RectTransform)chip.transform; cr.anchorMin = cr.anchorMax = new Vector2(0.5f, HomeScreenRules.StatusAnchorY); cr.pivot = new Vector2(0.5f, 0.5f); cr.anchoredPosition = Vector2.zero; cr.sizeDelta = new Vector2(560f, HomeScreenRules.StatusHeight);
+        var ci = chip.GetComponent<Image>(); UiKit.StylePanel(ci, dark: true); ci.raycastTarget = false;
+        _status = MakeText("StatusText", new Vector2(0.5f, HomeScreenRules.StatusAnchorY), new Vector2(540f, 30f), 22f, TextAlignmentOptions.Center);
         _hint = MakeText("QuitHint", new Vector2(0.5f, 0.04f), new Vector2(520f, 30f), 18f, TextAlignmentOptions.Center);
         _hint.text = HomeScreenRules.QuitHint;
         _hint.gameObject.SetActive(false);
@@ -204,6 +212,7 @@ public sealed class HomeScreenHud : MonoBehaviour
         go.transform.SetParent(parent != null ? parent : _content, false);
         var t = go.AddComponent<TextMeshProUGUI>();
         t.fontSize = font; t.alignment = align; t.color = Color.white; t.raycastTarget = false;
+        UiKit.ApplyFont(t);
         var rt = t.rectTransform; rt.anchorMin = rt.anchorMax = anchor; rt.pivot = new Vector2(0.5f, 0.5f); rt.anchoredPosition = Vector2.zero; rt.sizeDelta = size;
         return t;
     }
