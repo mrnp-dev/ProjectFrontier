@@ -320,6 +320,7 @@ namespace ProjectFrontier
             if (_signOutLabel != null) _signOutLabel.text = ProjectFrontier.Net.SignOutRules.IdleLabel;
             _signOutButton.onClick.RemoveAllListeners();
             _signOutButton.onClick.AddListener(OnSignOutPressed);
+            AccountSection.Create(_signOutButton, -540f);   // #188: account rows under Sign out
         }
 
         private void OnSignOutPressed()
