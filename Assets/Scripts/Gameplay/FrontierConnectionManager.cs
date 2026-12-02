@@ -80,7 +80,7 @@ namespace ProjectFrontier
             get
             {
                 var m = Instance;
-                if (m != null && m.Monitor != null) return m.Monitor.AllowsNetworkCalls;
+                if (m != null && m.Monitor != null) return LocalPlayRules.NetworkAllowed(m.Monitor.AllowsNetworkCalls, PlayerAuthentication.SignedOutByUser);
                 return Application.internetReachability != NetworkReachability.NotReachable;
             }
         }

@@ -334,8 +334,11 @@ namespace ProjectFrontier
                 return;
             }
             if (_signOutReset != null) StopCoroutine(_signOutReset);
-            PlayerAuthentication.SignOut();
-            _ = FrontierConnectionManager.Instance?.RunStartupCheckAsync();   // flag is set: gate resolves to SignedOut, so PLAY stays blocked until Retry
+            ProjectFrontier.Net.SaveSlots.RememberedSignedSlot = ProjectFrontier.Net.LocalPlayRules.RememberSignedSlot(ProjectFrontier.Net.SaveSlots.Active, ProjectFrontier.Net.SaveSlots.RememberedSignedSlot);
+            PlayerAuthentication.SignOut();   // keeps the stored login (#191); signed-out play uses the local-only slot
+            ProjectFrontier.Net.SaveSlots.Active = ProjectFrontier.Net.SaveSlots.LocalSlot;   // read by the managers' Awake on the reload below
+            ProjectFrontier.Net.SaveSlots.AutoStartAfterReload = false;
+            _ = FrontierConnectionManager.Instance?.RunStartupCheckAsync();   // flag is set: gate passes as local play
             FrontierGameLoop.Instance?.ReturnToTitle();
         }
 

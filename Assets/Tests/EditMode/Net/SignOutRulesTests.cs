@@ -22,9 +22,11 @@ namespace ProjectFrontier.Net.Tests
             Assert.IsTrue(SignOutRules.IsArmed(10f + SignOutRules.ConfirmWindowSeconds + 2f, armed));
         }
 
-        [Test] public void SignedOutByUser_BlocksStartup_WithOwnMessage()
+        [Test] public void SignedOutByUser_DoesNotBlockStartup_LocalPlayIsAllowed()
         {
-            Assert.AreEqual(StartupBlockReason.SignedOut, ConnectionMonitor.EvaluateStartup(true, true, false, false, true));
+            // #191: signed-out play needs no internet and no sign-in; the gate passes.
+            Assert.AreEqual(StartupBlockReason.None, ConnectionMonitor.EvaluateStartup(true, true, false, false, true));
+            Assert.AreEqual(StartupBlockReason.None, ConnectionMonitor.EvaluateStartup(false, false, true, false, true));
             Assert.AreEqual(StartupBlockReason.None, ConnectionMonitor.EvaluateStartup(true, true, false, false));
             Assert.IsNotEmpty(ConnectionMonitor.DescribeBlock(StartupBlockReason.SignedOut));
         }

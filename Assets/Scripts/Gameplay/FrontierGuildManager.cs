@@ -444,7 +444,7 @@ namespace ProjectFrontier
                 () => State.ToSaveData(_localSavedAt, _cloudBaselineAt, _cloudLastAttemptAt),
                 data => data.savedAtUnixMs,
                 AdoptCloud,
-                LiveOpsAllowsWrites,
+                () => LiveOpsAllowsWrites() && FrontierLiveManager.CloudWritesAllowedFor(_slot),
                 () => Time.realtimeSinceStartup,
                 startupLocalSavedAt,
                 cloudSaveIntervalSeconds,

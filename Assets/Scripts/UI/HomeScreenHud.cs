@@ -14,7 +14,8 @@ public sealed class HomeScreenHud : MonoBehaviour
 {
     private FrontierShellUI _shell;
     private TextMeshProUGUI _status, _playLabel, _hint;
-    private Button _play;
+    private Button _play, _signIn;
+    private bool _shownSignedOut, _signInBusy;
     private ConnectionState _shownState = (ConnectionState)(-1);
     private StartupBlockReason _shownReason = (StartupBlockReason)(-1);
     private int _shownProgress = -1;
@@ -52,6 +53,10 @@ public sealed class HomeScreenHud : MonoBehaviour
         Button quit = MakeButton("QuitButton", solid, new Vector2(0.5f, 0.12f), new Vector2(360f, 60f), 22f, new Color(0.16f, 0.18f, 0.26f, 0.9f), out var ql);
         ql.text = "QUIT";
         quit.onClick.AddListener(DoQuit);
+        _signIn = MakeButton("SignInButton", solid, new Vector2(0.5f, 0.32f), new Vector2(360f, 60f), 22f, new Color(0.2f, 0.34f, 0.3f, 0.95f), out TextMeshProUGUI sil);
+        sil.text = LocalPlayRules.SignInLabel;
+        _signIn.onClick.AddListener(OnSignIn);
+        _signIn.gameObject.SetActive(false);   // shown only while signed out (#191)
 
         _status = MakeText("StatusText", new Vector2(0.5f, 0.44f), new Vector2(760f, 34f), 20f, TextAlignmentOptions.Center);
         _hint = MakeText("QuitHint", new Vector2(0.5f, 0.04f), new Vector2(520f, 30f), 18f, TextAlignmentOptions.Center);
@@ -80,6 +85,7 @@ public sealed class HomeScreenHud : MonoBehaviour
         if (_shell.CloseHomeSettings()) return;
         double now = Time.unscaledTimeAsDouble;
         if (HomeScreenRules.OnBack(ref _lastBack, now) == HomeBackResult.Quit) { DoQuit(); return; }
+        _hint.text = HomeScreenRules.QuitHint;
         _hintUntil = now + HomeScreenRules.BackQuitWindowSeconds;
         _hint.gameObject.SetActive(true);
     }
@@ -89,7 +95,35 @@ public sealed class HomeScreenHud : MonoBehaviour
         SynthAudioManager.Instance?.PlayUiClick();
         var net = FrontierConnectionManager.Instance;
         if (net != null && !net.CanStartGameplay) return;   // online-only gate: no slot screen until it passes
+        if (PlayerAuthentication.SignedOutByUser) { _slots.PlayLocal(); return; }   // #191: offline, local-only slot
         _slots.Open();
+    }
+
+    private async void OnSignIn()
+    {
+        if (_signInBusy) return;
+        _signInBusy = true;
+        SynthAudioManager.Instance?.PlayUiClick();
+        var net = FrontierConnectionManager.Instance;
+        PlayerAuthentication.ClearSignedOut();
+        StartupBlockReason r = net != null ? await net.RunStartupCheckAsync() : StartupBlockReason.SignInFailed;
+        if (this == null) return;
+        if (r == StartupBlockReason.None && FrontierLiveManager.IsSignedInNow())
+        {
+            // Same player ID (the login was kept): back to the signed-in slot; the local slot stays on disk.
+            SaveSlots.Active = LocalPlayRules.SlotFor(false, SaveSlots.RememberedSignedSlot);
+            SaveSlots.AutoStartAfterReload = false;
+            Time.timeScale = 1f;
+            UnityEngine.SceneManagement.Scene s = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+            UnityEngine.SceneManagement.SceneManager.LoadScene(s.buildIndex >= 0 ? s.buildIndex : 0);
+            return;
+        }
+        PlayerAuthentication.SignOut();   // sign-in failed: stay in local play
+        _ = net?.RunStartupCheckAsync();
+        _hint.text = LocalPlayRules.SignInFailedMessage;
+        _hint.gameObject.SetActive(true);
+        _hintUntil = Time.unscaledTimeAsDouble + 3.0;
+        _signInBusy = false;
     }
 
     private void OnMapBack() { _slots.Open(); }   // Open() refreshes rows so a just-created slot shows
@@ -127,19 +161,21 @@ public sealed class HomeScreenHud : MonoBehaviour
         var net = FrontierConnectionManager.Instance;
         ConnectionState state = net != null && net.Monitor != null ? net.Monitor.State : ConnectionState.Checking;
         StartupBlockReason reason = net != null && net.Monitor != null ? net.Monitor.BlockReason : StartupBlockReason.None;
-        if (force || state != _shownState || reason != _shownReason)
+        bool signedOut = PlayerAuthentication.SignedOutByUser;
+        if (force || state != _shownState || reason != _shownReason || signedOut != _shownSignedOut)
         {
-            _shownState = state; _shownReason = reason;
-            _status.text = HomeScreenRules.Status(state, reason);
+            _shownState = state; _shownReason = reason; _shownSignedOut = signedOut;
+            if (_signIn != null) _signIn.gameObject.SetActive(signedOut);
+            _status.text = HomeScreenRules.Status(state, reason, PlayerAuthentication.SignedOutByUser);
             _status.color = HomeScreenRules.CanPlay(state) ? new Color(0.65f, 0.9f, 0.7f) : new Color(1f, 0.75f, 0.5f);
-            _play.interactable = HomeScreenRules.CanPlay(state);
+            _play.interactable = HomeScreenRules.CanPlay(state) || signedOut;
         }
         if (force || _shownProgress < 0)
         {
-            int progress = SaveSlotsPanel.AnyProgressOnDisk() ? 1 : 0;   // file existence checks only on open/enable, not every poll
+            int progress = (signedOut ? SaveSlotsPanel.LocalSlotExists() : SaveSlotsPanel.AnyProgressOnDisk()) ? 1 : 0;   // file existence checks only on open/enable, not every poll
             if (progress != _shownProgress) { _shownProgress = progress; _playLabel.text = HomeScreenRules.PlayLabel(progress == 1); }
         }
-        if (_autoStart && HomeScreenRules.CanPlay(state)) { _autoStart = false; ShowMap(); }
+        if (_autoStart && (HomeScreenRules.CanPlay(state) || signedOut)) { _autoStart = false; ShowMap(); }
     }
 
     private Button MakeButton(string name, Sprite solid, Vector2 anchor, Vector2 size, float font, Color color, out TextMeshProUGUI label)

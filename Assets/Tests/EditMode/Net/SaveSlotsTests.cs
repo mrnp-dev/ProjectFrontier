@@ -27,7 +27,7 @@ namespace ProjectFrontier.Net.Tests
                 for (int s = 1; s <= SaveSlots.Count; s++) Assert.IsTrue(seen.Add(SaveSlots.CloudKey(k, s)));
         }
 
-        [TestCase(0, 1), TestCase(-3, 1), TestCase(2, 2), TestCase(9, 3)]
+        [TestCase(0, 1), TestCase(-3, 1), TestCase(2, 2), TestCase(4, 4), TestCase(9, 4)]
         public void Clamp_KeepsSlotsInRange(int input, int expected) => Assert.AreEqual(expected, SaveSlots.Clamp(input));
 
         [Test] public void OutOfRangeSlot_FallsBackToValidNames() =>

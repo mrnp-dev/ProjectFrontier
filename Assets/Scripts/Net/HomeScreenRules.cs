@@ -25,6 +25,9 @@ namespace ProjectFrontier.Net
 
         public static string PlayLabel(bool hasProgress) => hasProgress ? "CONTINUE" : "PLAY";
 
+        public static string Status(ConnectionState state, StartupBlockReason reason, bool localPlay)
+            => localPlay ? LocalPlayRules.StatusOffline : Status(state, reason);
+
         public static string Status(ConnectionState state, StartupBlockReason reason)
         {
             switch (state)

@@ -65,6 +65,18 @@ public sealed class SaveSlotsPanel : MonoBehaviour
 
     private static string SlotPath(string baseFile, int slot) => Path.Combine(Application.persistentDataPath, SaveSlots.LocalFile(baseFile, slot));
 
+    /// <summary>Signed-out PLAY (#191): continue or create the local-only slot; slots 1..3 are never shown or touched.</summary>
+    public void PlayLocal()
+    {
+        int slot = SaveSlots.LocalSlot;
+        bool exists = File.Exists(SlotPath(BaseFiles[0], slot));
+        if (exists) { _onStartLoaded?.Invoke(); return; }
+        _creatingSlot = slot;
+        _creation.Open();
+    }
+
+    public static bool LocalSlotExists() => File.Exists(SlotPath(BaseFiles[0], SaveSlots.LocalSlot));
+
     public void Open() { Refresh(); _message.text = string.Empty; _confirm.SetActive(false); gameObject.SetActive(true); }
 
     /// <summary>Back: closes the confirm step first, then the panel. Returns false when nothing was open.</summary>
