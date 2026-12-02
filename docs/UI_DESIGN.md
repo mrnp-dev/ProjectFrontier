@@ -93,6 +93,8 @@ Result: three clusters (top-left status, top-right clock/pause, bottom hotbar + 
 
 Current captures are on the `pr-assets` branch under `issue-197/`: `cur_home_20x9.png`, `cur_creation_20x9.png`, `cur_hud_20x9.png`, `cur_pause_20x9.png` (plus `_16x9` versions). The remaining screens (slots, map) were captured too and checked, and are not attached.
 
+Current screens (20:9 / 16:9): Home [20:9](https://github.com/mrnp-dev/ProjectFrontier/blob/pr-assets/issue-197/cur_home_20x9.png?raw=true) [16:9](https://github.com/mrnp-dev/ProjectFrontier/blob/pr-assets/issue-197/cur_home_16x9.png?raw=true), Creation [20:9](https://github.com/mrnp-dev/ProjectFrontier/blob/pr-assets/issue-197/cur_creation_20x9.png?raw=true) [16:9](https://github.com/mrnp-dev/ProjectFrontier/blob/pr-assets/issue-197/cur_creation_16x9.png?raw=true), HUD [20:9](https://github.com/mrnp-dev/ProjectFrontier/blob/pr-assets/issue-197/cur_hud_20x9.png?raw=true) [16:9](https://github.com/mrnp-dev/ProjectFrontier/blob/pr-assets/issue-197/cur_hud_16x9.png?raw=true), Pause [20:9](https://github.com/mrnp-dev/ProjectFrontier/blob/pr-assets/issue-197/cur_pause_20x9.png?raw=true) [16:9](https://github.com/mrnp-dev/ProjectFrontier/blob/pr-assets/issue-197/cur_pause_16x9.png?raw=true)
+
 Proposed layouts (wireframes, not final art):
 
 ```
