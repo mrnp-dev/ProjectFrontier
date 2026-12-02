@@ -35,6 +35,7 @@ public sealed class MapSelectPanel : MonoBehaviour
 
     public void Open()
     {
+        transform.SetAsLastSibling();
         var farm = FrontierFarmManager.Instance;
         int day = farm != null ? farm.CurrentDay : 1;
         for (int i = 0; i < AreaCatalog.All.Length; i++)

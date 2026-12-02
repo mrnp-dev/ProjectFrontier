@@ -66,7 +66,7 @@ public sealed class SaveSlotsPanel : MonoBehaviour
 
     private static string SlotPath(string baseFile, int slot) => Path.Combine(Application.persistentDataPath, SaveSlots.LocalFile(baseFile, slot));
 
-    public void Open() { Refresh(); _message.text = string.Empty; _confirm.SetActive(false); gameObject.SetActive(true); }
+    public void Open() { Refresh(); _message.text = string.Empty; _confirm.SetActive(false); gameObject.SetActive(true); transform.SetAsLastSibling(); }
 
     /// <summary>Back: closes the confirm step first, then the panel. Returns false when nothing was open.</summary>
     public bool Back()

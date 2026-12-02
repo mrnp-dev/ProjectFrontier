@@ -45,6 +45,7 @@ public sealed class CharacterCreationPanel : MonoBehaviour
     {
         _input.text = string.Empty; _look = 0; _shown = (NameCheck)(-1);
         gameObject.SetActive(true);
+        transform.SetAsLastSibling();   // always the topmost sibling: nothing may sit over CREATE (#194)
         Validate();
         RefreshLook();
     }
