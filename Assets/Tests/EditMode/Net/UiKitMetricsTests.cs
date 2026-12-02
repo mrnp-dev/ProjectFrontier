@@ -40,6 +40,13 @@ namespace ProjectFrontier.Net.Tests
             Assert.GreaterOrEqual(chipBottom - playTop, UiKitMetrics.Gap);
         }
 
+        [Test] public void HomeStatusChipClearsBanner()
+        {
+            float bannerBottom = HomeScreenRules.BannerAnchorY * HomeScreenRules.ReferenceHeight - HomeScreenRules.BannerHeight * 0.5f;
+            float chipTop = HomeScreenRules.StatusAnchorY * HomeScreenRules.ReferenceHeight + HomeScreenRules.StatusHeight * 0.5f;
+            Assert.GreaterOrEqual(bannerBottom - chipTop, UiKitMetrics.Gap * 0.5f);
+        }
+
         [Test] public void NarrowWidthDoesNotFit() => Assert.IsFalse(UiKitMetrics.HotbarFits(600f, 9));
         [Test] public void SlotSizeIsCapped() => Assert.AreEqual(UiKitMetrics.MaxHotbarSlot, UiKitMetrics.HotbarSlotSize(5000f, 4));
         [Test] public void DegenerateInputsGiveZero()

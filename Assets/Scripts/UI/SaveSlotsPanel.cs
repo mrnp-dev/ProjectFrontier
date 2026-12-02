@@ -48,6 +48,7 @@ public sealed class SaveSlotsPanel : MonoBehaviour
         var rt = (RectTransform)go.transform;
         rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.offsetMin = rt.offsetMax = Vector2.zero;
         go.GetComponent<Image>().color = new Color(0.04f, 0.05f, 0.09f, 1f);
+        UiKit.Prewarm();
         var p = go.AddComponent<SaveSlotsPanel>();
         p._loadedSlot = loadedSlot; p._onStartLoaded = startLoaded;
         p.Build();
@@ -86,15 +87,19 @@ public sealed class SaveSlotsPanel : MonoBehaviour
         {
             int slot = i + 1;
             float y = 0.74f - i * 0.17f;
+            var card = new GameObject("SlotCard" + slot, typeof(RectTransform), typeof(Image));
+            card.transform.SetParent(transform, false);
+            var cr = (RectTransform)card.transform; cr.anchorMin = cr.anchorMax = new Vector2(0.5f, y); cr.pivot = new Vector2(0.5f, 0.5f); cr.sizeDelta = new Vector2(980f, 100f);
+            var ci = card.GetComponent<Image>(); UiKit.StylePanel(ci, dark: true); ci.raycastTarget = false;
             Text("SlotName" + slot, new Vector2(0.22f, y), new Vector2(200f, 40f), 26f, SaveSlots.Title(slot));
             _info[i] = Text("SlotInfo" + slot, new Vector2(0.40f, y), new Vector2(240f, 40f), 24f, string.Empty);
-            _actionBtn[i] = Button("Action" + slot, solid, new Vector2(0.60f, y), new Vector2(190f, 64f), new Color(0.30f, 0.62f, 0.55f, 0.95f), out _action[i], 22f);
+            _actionBtn[i] = Button("Action" + slot, solid, new Vector2(0.60f, y), new Vector2(190f, UiKitMetrics.MinTouch), new Color(0.30f, 0.62f, 0.55f, 0.95f), out _action[i], 22f, null, UiButtonStyle.Primary);
             _actionBtn[i].onClick.AddListener(() => OnAction(slot));
-            _deleteBtn[i] = Button("Delete" + slot, solid, new Vector2(0.76f, y), new Vector2(120f, 64f), new Color(0.55f, 0.22f, 0.22f, 0.95f), out var dl, 20f);
+            _deleteBtn[i] = Button("Delete" + slot, solid, new Vector2(0.76f, y), new Vector2(130f, UiKitMetrics.MinTouch), new Color(0.55f, 0.22f, 0.22f, 0.95f), out var dl, 20f, null, UiButtonStyle.Danger);
             dl.text = "DELETE";
             _deleteBtn[i].onClick.AddListener(() => AskDelete(slot));
         }
-        Button back = Button("Back", solid, new Vector2(0.5f, 0.12f), new Vector2(240f, 56f), new Color(0.16f, 0.18f, 0.26f, 0.9f), out var bl, 22f);
+        Button back = Button("Back", solid, new Vector2(0.5f, 0.12f), new Vector2(240f, UiKitMetrics.MinTouch), new Color(0.16f, 0.18f, 0.26f, 0.9f), out var bl, 22f);
         bl.text = "BACK";
         back.onClick.AddListener(() => Back());
         _message = Text("Message", new Vector2(0.5f, 0.22f), new Vector2(760f, 34f), 20f, string.Empty);
@@ -103,12 +108,13 @@ public sealed class SaveSlotsPanel : MonoBehaviour
         _confirm.transform.SetParent(transform, false);
         var crt = (RectTransform)_confirm.transform;
         crt.anchorMin = new Vector2(0.5f, 0.5f); crt.anchorMax = new Vector2(0.5f, 0.5f); crt.sizeDelta = new Vector2(620f, 240f);
-        _confirm.GetComponent<Image>().color = new Color(0.12f, 0.13f, 0.2f, 1f);
+        UiKit.StylePanel(_confirm.GetComponent<Image>());
         _confirmText = Text("ConfirmText", new Vector2(0.5f, 0.68f), new Vector2(580f, 90f), 24f, string.Empty, _confirm.transform, true);
-        Button yes = Button("Yes", solid, new Vector2(0.3f, 0.25f), new Vector2(200f, 60f), new Color(0.55f, 0.22f, 0.22f, 0.95f), out var yl, 22f, _confirm.transform);
+        _confirmText.color = FrontierPalette.InkDark;
+        Button yes = Button("Yes", solid, new Vector2(0.3f, 0.25f), new Vector2(200f, UiKitMetrics.MinTouch), new Color(0.55f, 0.22f, 0.22f, 0.95f), out var yl, 22f, _confirm.transform, UiButtonStyle.Danger);
         yl.text = "DELETE";
         yes.onClick.AddListener(ConfirmDelete);
-        Button no = Button("No", solid, new Vector2(0.7f, 0.25f), new Vector2(200f, 60f), new Color(0.16f, 0.18f, 0.26f, 0.9f), out var nl, 22f, _confirm.transform);
+        Button no = Button("No", solid, new Vector2(0.7f, 0.25f), new Vector2(200f, UiKitMetrics.MinTouch), new Color(0.16f, 0.18f, 0.26f, 0.9f), out var nl, 22f, _confirm.transform);
         nl.text = "CANCEL";
         no.onClick.AddListener(() => _confirm.SetActive(false));
         _confirm.SetActive(false);
@@ -218,11 +224,12 @@ public sealed class SaveSlotsPanel : MonoBehaviour
         var t = go.AddComponent<TextMeshProUGUI>();
         t.fontSize = font; t.alignment = TextAlignmentOptions.Center; t.color = Color.white; t.raycastTarget = false; t.text = text;
         t.enableWordWrapping = wrap;
+        UiKit.ApplyFont(t);
         var rt = t.rectTransform; rt.anchorMin = rt.anchorMax = anchor; rt.pivot = new Vector2(0.5f, 0.5f); rt.sizeDelta = size;
         return t;
     }
 
-    private Button Button(string name, Sprite solid, Vector2 anchor, Vector2 size, Color color, out TextMeshProUGUI label, float font, Transform parent = null)
+    private Button Button(string name, Sprite solid, Vector2 anchor, Vector2 size, Color color, out TextMeshProUGUI label, float font, Transform parent = null, UiButtonStyle style = UiButtonStyle.Secondary)
     {
         var go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(UnityEngine.UI.Button));
         go.transform.SetParent(parent != null ? parent : transform, false);
@@ -230,6 +237,8 @@ public sealed class SaveSlotsPanel : MonoBehaviour
         var rt = (RectTransform)go.transform; rt.anchorMin = rt.anchorMax = anchor; rt.pivot = new Vector2(0.5f, 0.5f); rt.sizeDelta = size;
         label = Text("Label", Vector2.zero, size, font, string.Empty, go.transform);
         var lr = label.rectTransform; lr.anchorMin = Vector2.zero; lr.anchorMax = Vector2.one; lr.offsetMin = lr.offsetMax = Vector2.zero;
-        return go.GetComponent<UnityEngine.UI.Button>();
+        var btn = go.GetComponent<UnityEngine.UI.Button>();
+        UiKit.StyleButton(btn, style, false);
+        return btn;
     }
 }
