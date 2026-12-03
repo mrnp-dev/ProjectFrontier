@@ -64,9 +64,12 @@ namespace ProjectFrontier.TouchInput.Tests
 
         [TestCase(false)]
         [TestCase(true)]
-        public void Toolbar_StaysInsideCanvas_AboveMinSize_AndClearsTheJoystick(bool leftHand)
+        public void Toolbar_StaysInsideCanvas_AboveMinSize_AndClearsTheJoystickRestRing(bool leftHand)
         {
-            Rect zone = JoystickZone(leftHand);
+            float ringLeft = leftHand ? CombatButtonLayout.CanvasWidth - ToolbarLayout.JoystickRestLeft - ToolbarLayout.JoystickRestSize : ToolbarLayout.JoystickRestLeft;
+            var ring = new Rect(ringLeft, ToolbarLayout.JoystickRestBottom, ToolbarLayout.JoystickRestSize, ToolbarLayout.JoystickRestSize);
+            float talkLeft = leftHand ? ToolbarLayout.TalkRightInset : CombatButtonLayout.CanvasWidth - ToolbarLayout.TalkRightInset - ToolbarLayout.TalkWidth;
+            var talk = new Rect(talkLeft, ToolbarLayout.TalkBottom, ToolbarLayout.TalkWidth, ToolbarLayout.TalkHeight);
             for (int i = 0; i < ToolbarLayout.ButtonCount; i++)
             {
                 float x = ToolbarLayout.ButtonLeft(i, leftHand);
@@ -74,7 +77,8 @@ namespace ProjectFrontier.TouchInput.Tests
                 Assert.GreaterOrEqual(rect.xMin, 0f, "button " + i + " left");
                 Assert.LessOrEqual(rect.xMax, CombatButtonLayout.CanvasWidth, "button " + i + " right");
                 Assert.GreaterOrEqual(rect.width, 76f, "button " + i + " width");
-                Assert.IsFalse(Overlaps(rect, zone), "button " + i + " overlaps the joystick");
+                Assert.IsFalse(Overlaps(rect, ring), "button " + i + " overlaps the joystick rest ring");
+                Assert.IsFalse(Overlaps(rect, talk), "button " + i + " overlaps TALK");
                 Assert.AreEqual(ToolbarLayout.ButtonLeft(i), ToolbarLayout.ButtonLeft(i, false), 1e-4f,
                     "right-hand button " + i + " is unchanged");
             }

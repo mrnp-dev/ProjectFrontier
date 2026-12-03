@@ -84,8 +84,9 @@ namespace ProjectFrontier
             var bg = new GameObject("Bg", typeof(RectTransform), typeof(Image));
             bg.transform.SetParent(_canvasGo.transform, false);
             var bgRt = (RectTransform)bg.transform;
-            bgRt.anchorMin = bgRt.anchorMax = bgRt.pivot = new Vector2(0f, 1f);
-            bgRt.anchoredPosition = new Vector2(6f, -6f);
+            // Top-centre (#197 step 5): keeps the dev overlay off the top-left status cluster and the top-right clock/PAUSE.
+            bgRt.anchorMin = bgRt.anchorMax = bgRt.pivot = new Vector2(0.5f, 1f);
+            bgRt.anchoredPosition = new Vector2(0f, -6f);
             bgRt.sizeDelta = new Vector2(330f, 56f);
             var img = bg.GetComponent<Image>();
             img.color = new Color(0f, 0f, 0f, 0.6f);
