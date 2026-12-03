@@ -96,6 +96,96 @@ namespace ProjectFrontier
             });
         }
 
+        /// <summary>
+        /// 16x16 procedural pixel-art icons for the hotbar tools (#197 step 5, owner decision #1).
+        /// Swappable later with authored art via the same helper.
+        /// </summary>
+        public static Sprite GetToolIconSprite(string toolId)
+        {
+            string key = string.IsNullOrEmpty(toolId) ? string.Empty : toolId.ToLowerInvariant();
+            switch (key)
+            {
+                case "hoe":
+                    return GetOrBuild("icon_tool_hoe", 16, 16, (w, h, px) =>
+                    {
+                        // Diagonal wooden handle from bottom-left to upper-right
+                        for (int i = 2; i <= 11; i++)
+                        {
+                            SetPx(px, w, h, i, i, FrontierPalette.TimberWarm);
+                            SetPx(px, w, h, i + 1, i, FrontierPalette.TimberDark);
+                        }
+                        // Steel hoe blade curving down from top-right head
+                        FillRect(px, w, h, 8, 11, 5, 2, FrontierPalette.SteelPlate);
+                        FillRect(px, w, h, 6, 10, 3, 2, FrontierPalette.CobbleStone);
+                        SetPx(px, w, h, 6, 9, FrontierPalette.SteelPlate);
+                        SetPx(px, w, h, 10, 12, FrontierPalette.CreamParchment);
+                        ApplyOutline(px, w, h, FrontierPalette.InkDark);
+                    });
+                case "watering can":
+                    return GetOrBuild("icon_tool_watering_can", 16, 16, (w, h, px) =>
+                    {
+                        // Can body
+                        FillRect(px, w, h, 5, 3, 7, 6, FrontierPalette.FrontierTeal);
+                        FillRect(px, w, h, 6, 4, 5, 4, Color.Lerp(FrontierPalette.FrontierTeal, FrontierPalette.CreamParchment, 0.25f));
+                        FillRect(px, w, h, 6, 9, 5, 1, FrontierPalette.SteelPlate);
+                        // Handle on right + top
+                        FillRect(px, w, h, 12, 5, 2, 4, FrontierPalette.SteelPlate);
+                        FillRect(px, w, h, 7, 10, 5, 2, FrontierPalette.SteelPlate);
+                        SetPx(px, w, h, 8, 10, Color.clear);
+                        SetPx(px, w, h, 9, 10, Color.clear);
+                        SetPx(px, w, h, 10, 10, Color.clear);
+                        // Spout on left + rose nozzle
+                        SetPx(px, w, h, 4, 6, FrontierPalette.FrontierTeal);
+                        SetPx(px, w, h, 3, 7, FrontierPalette.FrontierTeal);
+                        FillRect(px, w, h, 2, 8, 2, 2, FrontierPalette.HearthGold);
+                        SetPx(px, w, h, 2, 11, FrontierPalette.CreamParchment);
+                        ApplyOutline(px, w, h, FrontierPalette.InkDark);
+                    });
+                case "sickle":
+                    return GetOrBuild("icon_tool_sickle", 16, 16, (w, h, px) =>
+                    {
+                        // Short wood grip at bottom-left
+                        for (int i = 2; i <= 5; i++)
+                        {
+                            SetPx(px, w, h, i, i, FrontierPalette.TimberWarm);
+                            SetPx(px, w, h, i + 1, i, FrontierPalette.TimberDark);
+                        }
+                        // Curved crescent blade
+                        FillRect(px, w, h, 6, 6, 2, 2, FrontierPalette.SteelPlate);
+                        FillRect(px, w, h, 7, 8, 2, 3, FrontierPalette.SteelPlate);
+                        FillRect(px, w, h, 6, 11, 4, 2, FrontierPalette.SteelPlate);
+                        FillRect(px, w, h, 4, 11, 2, 2, FrontierPalette.CreamParchment);
+                        SetPx(px, w, h, 10, 10, FrontierPalette.CreamParchment);
+                        SetPx(px, w, h, 11, 9, FrontierPalette.CobbleStone);
+                        SetPx(px, w, h, 11, 8, FrontierPalette.CobbleStone);
+                        ApplyOutline(px, w, h, FrontierPalette.InkDark);
+                    });
+                default:
+                    return GetItemPlaceholderSprite(toolId);
+            }
+        }
+
+        /// <summary>16x16 procedural leather satchel icon for the hotbar BAG slot (#197 step 5).</summary>
+        public static Sprite GetBagIconSprite()
+        {
+            return GetOrBuild("icon_hud_bag", 16, 16, (w, h, px) =>
+            {
+                // Top strap arch
+                FillRect(px, w, h, 5, 11, 6, 2, FrontierPalette.TimberDark);
+                FillRect(px, w, h, 6, 11, 4, 1, Color.clear);
+                // Satchel body
+                FillRect(px, w, h, 3, 3, 10, 8, FrontierPalette.TimberWarm);
+                FillRect(px, w, h, 3, 3, 10, 2, FrontierPalette.TimberDark);
+                // Top flap
+                FillRect(px, w, h, 3, 8, 10, 3, FrontierPalette.TimberDark);
+                FillRect(px, w, h, 4, 9, 8, 1, FrontierPalette.TimberWarm);
+                // Brass buckle clasp
+                FillRect(px, w, h, 7, 6, 2, 3, FrontierPalette.HearthGold);
+                SetPx(px, w, h, 7, 8, FrontierPalette.CreamParchment);
+                ApplyOutline(px, w, h, FrontierPalette.InkDark);
+            });
+        }
+
         public static Sprite GetGrassTile(int variant)
         {
             return GetOrBuild("tile_grass_" + variant, 16, 16, (w, h, px) =>

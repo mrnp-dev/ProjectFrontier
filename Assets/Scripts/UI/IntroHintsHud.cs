@@ -1,26 +1,34 @@
+using ProjectFrontier;
 using ProjectFrontier.Farm;
 using ProjectFrontier.Net;
-using ProjectFrontier.TouchInput;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// Loading tip card + once-only first-run hints (#152). Runtime-built, placeholder art. The seen mask lives in PlayerPrefs per save slot
-/// (device-local, outside the cloud save, so no save-format change). Tap anywhere skips the loading card or the current hint; hints
-/// also time out. One text update per state change, no per-frame allocation.
+/// Loading tip card + once-only first-run hints (#152, fixed for #197 step 5 owner decision #8).
+/// Uses <see cref="IntroHintTimerState"/> so timers count down ONLY while the gameplay HUD is active
+/// and running — time spent on Home / Save Slots / Map Select or Pause never skips the first-time Loading card.
+/// The seen mask lives in PlayerPrefs per save slot (no save-format change). Tap anywhere skips Loading;
+/// tap the hint banner dismisses the current hint. One text update per state change, no per-frame allocation.
 /// </summary>
 public sealed class IntroHintsHud : MonoBehaviour
 {
-    private const float LoadingSeconds = 1.6f, HintSeconds = 5f, GapSeconds = 1.5f;
     private static int s_tipCounter;
-    private GameObject _panel;
-    private TextMeshProUGUI _title, _body;
-    private Button _skip;
-    private int _mask, _current = -1;
-    private float _until;
-    private bool _loading = true;
+
+    private IntroHintTimerState _state;
     private string _key;
+    private string _tipLine;
+
+    private GameObject _loadingRoot;
+    private TextMeshProUGUI _loadingTitle;
+    private TextMeshProUGUI _loadingBody;
+    private GameObject _hintRoot;
+    private TextMeshProUGUI _hintBody;
+
+    public IntroHintPhase CurrentPhase => _state.Phase;
+    public bool LoadingVisible => _loadingRoot != null && _loadingRoot.activeInHierarchy;
+    public bool HintVisible => _hintRoot != null && _hintRoot.activeInHierarchy;
 
     public static IntroHintsHud Create(Transform parent, int slot)
     {
@@ -31,57 +39,6 @@ public sealed class IntroHintsHud : MonoBehaviour
         return hud;
     }
 
-    private void Build(int slot)
-    {
-        _key = HintRules.SlotKey(SaveSlots.Clamp(slot));
-        _mask = PlayerPrefs.GetInt(_key, 0);
-        var canvas = gameObject.AddComponent<Canvas>();
-        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-        canvas.sortingOrder = 60;
-        var scaler = gameObject.AddComponent<CanvasScaler>();
-        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        scaler.referenceResolution = new Vector2(480f, 270f);
-        gameObject.AddComponent<GraphicRaycaster>();
-        Sprite solid = ProjectFrontier.PixelArtFactory.GetSolidUiSprite();
-
-        _panel = new GameObject("Panel", typeof(RectTransform), typeof(Image), typeof(Button));
-        _panel.transform.SetParent(transform, false);
-        var img = _panel.GetComponent<Image>();
-        img.sprite = solid;
-        var rt = (RectTransform)_panel.transform;
-        rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.offsetMin = rt.offsetMax = Vector2.zero;
-        _skip = _panel.GetComponent<Button>();
-        _skip.targetGraphic = img;
-        _skip.onClick.AddListener(Skip);
-        _title = MakeText("Title", new Vector2(0f, 20f), 16f);
-        _body = MakeText("Body", new Vector2(0f, -8f), 11f);
-        ShowLoading();
-    }
-
-    private void ShowLoading()
-    {
-        _loading = true;
-        _panel.GetComponent<Image>().color = new Color(0.08f, 0.1f, 0.14f, 1f);
-        _title.text = "Loading...";
-        _body.text = "Tip: " + HintRules.TipAt(HintRules.Tips, s_tipCounter++) + "\n(tap to skip)";
-        _panel.SetActive(true);
-        _until = Time.unscaledTime + LoadingSeconds;
-    }
-
-    private void ShowNextHint()
-    {
-        _current = HintRules.NextUnseen(_mask);
-        if (_current < 0) { _panel.SetActive(false); enabled = false; return; }
-        _loading = false;
-        _panel.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0.0f);
-        _title.text = string.Empty;
-        _body.text = HintRules.HintText(_current) + "  (tap to dismiss)";
-        _panel.SetActive(true);
-        _until = Time.unscaledTime + HintSeconds;
-    }
-
-    private void Skip() => Advance();
-
     /// <summary>Forgets first-run hint progress for a slot, e.g. when that save slot is deleted.</summary>
     public static void ClearSlot(int slot)
     {
@@ -89,34 +46,173 @@ public sealed class IntroHintsHud : MonoBehaviour
         PlayerPrefs.Save();
     }
 
-    private void Advance()
+    private void Build(int slot)
     {
-        if (_loading) { ShowNextHint(); return; }
-        _mask = HintRules.MarkSeen(_mask, _current);
-        PlayerPrefs.SetInt(_key, _mask);
-        PlayerPrefs.Save();   // persist once per marked hint, never per frame
-        _panel.SetActive(false);
-        _until = Time.unscaledTime + GapSeconds;
-        _current = -2;   // waiting between hints
+        UiKit.Prewarm();
+        _key = HintRules.SlotKey(SaveSlots.Clamp(slot));
+        int mask = PlayerPrefs.GetInt(_key, 0);
+        _state = IntroHintTimerState.Create(mask, IntroHintTimerState.DefaultLoadingSeconds);
+        _tipLine = "Tip: " + HintRules.TipAt(HintRules.Tips, s_tipCounter++) + "\n(tap to skip)";
+
+        var canvas = gameObject.AddComponent<Canvas>();
+        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        canvas.sortingOrder = 120; // above GameplayHUD (100) while Loading, below ConnectionManager (500)
+        var scaler = gameObject.AddComponent<CanvasScaler>();
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(UiKitMetrics.ReferenceWidth, UiKitMetrics.ReferenceHeight);
+        scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+        scaler.matchWidthOrHeight = 0.5f;
+        gameObject.AddComponent<GraphicRaycaster>();
+
+        Sprite solid = PixelArtFactory.GetSolidUiSprite();
+
+        // 1. Loading overlay (opaque dark scrim + wood-and-parchment framed card; tap anywhere to skip).
+        _loadingRoot = new GameObject("LoadingPanel", typeof(RectTransform), typeof(Image), typeof(Button));
+        _loadingRoot.transform.SetParent(transform, false);
+        var scrimImg = _loadingRoot.GetComponent<Image>();
+        scrimImg.sprite = solid;
+        scrimImg.color = FrontierPalette.WithAlpha(FrontierPalette.InkDark, 0.94f);
+        var scrimRt = (RectTransform)_loadingRoot.transform;
+        scrimRt.anchorMin = Vector2.zero; scrimRt.anchorMax = Vector2.one; scrimRt.offsetMin = scrimRt.offsetMax = Vector2.zero;
+        var skipBtn = _loadingRoot.GetComponent<Button>();
+        skipBtn.targetGraphic = scrimImg;
+        skipBtn.transition = Selectable.Transition.None;
+        skipBtn.onClick.AddListener(Skip);
+
+        RectTransform loadSafe = UiKit.SafeRoot(_loadingRoot.transform, "LoadingSafeArea");
+        var cardGo = new GameObject("LoadingCard", typeof(RectTransform), typeof(Image));
+        cardGo.transform.SetParent(loadSafe, false);
+        var cardImg = cardGo.GetComponent<Image>();
+        UiKit.StylePanel(cardImg, dark: false);
+        cardImg.raycastTarget = false;
+        var cardRt = (RectTransform)cardGo.transform;
+        cardRt.anchorMin = cardRt.anchorMax = new Vector2(0.5f, 0.5f);
+        cardRt.pivot = new Vector2(0.5f, 0.5f);
+        cardRt.sizeDelta = new Vector2(680f, 210f);
+        cardRt.anchoredPosition = Vector2.zero;
+
+        _loadingTitle = MakeText("Title", cardRt, new Vector2(0f, 44f), new Vector2(620f, 48f), 34f, FrontierPalette.TimberDark);
+        _loadingTitle.fontStyle = FontStyles.Bold;
+        _loadingTitle.text = "Loading...";
+
+        _loadingBody = MakeText("Body", cardRt, new Vector2(0f, -26f), new Vector2(620f, 96f), 20f, FrontierPalette.InkDark);
+        _loadingBody.text = _tipLine;
+
+        // 2. First-run hint toast banner (non-blocking framed strip at top-centre, below HUD top clusters; tap to dismiss).
+        RectTransform hintSafe = UiKit.SafeRoot(transform, "HintSafeArea");
+        _hintRoot = new GameObject("HintBanner", typeof(RectTransform), typeof(Image), typeof(Button));
+        _hintRoot.transform.SetParent(hintSafe, false);
+        var hintImg = _hintRoot.GetComponent<Image>();
+        UiKit.StylePanel(hintImg, dark: true);
+        var hintRt = (RectTransform)_hintRoot.transform;
+        hintRt.anchorMin = hintRt.anchorMax = new Vector2(0.5f, 1f);
+        hintRt.pivot = new Vector2(0.5f, 1f);
+        hintRt.anchoredPosition = new Vector2(0f, -140f);
+        hintRt.sizeDelta = new Vector2(640f, 68f);
+        var hintBtn = _hintRoot.GetComponent<Button>();
+        hintBtn.targetGraphic = hintImg;
+        hintBtn.onClick.AddListener(Skip);
+
+        _hintBody = MakeText("HintBody", hintRt, Vector2.zero, new Vector2(600f, 52f), 18f, FrontierPalette.CreamParchment);
+
+        ApplyVisuals();
+    }
+
+    private void OnEnable() => ApplyVisuals();
+
+    private void Skip()
+    {
+        if (!IsGameplayRunning()) return;
+        if (_state.Advance(out bool maskChanged))
+        {
+            if (maskChanged) PersistMask();
+            ApplyVisuals();
+        }
     }
 
     private void Update()
     {
-        if (Time.unscaledTime < _until) return;
-        if (_current == -2) { ShowNextHint(); return; }
-        // The 5 s timeout intentionally marks the hint seen through Advance(), so it does not reappear next run.
-        Advance();
+        bool running = IsGameplayRunning();
+        if (!running)
+        {
+            SetPanelsVisible(false, false);
+            return;
+        }
+
+        // Restore the active phase panel when entering Running (e.g. first appearance after Home/Slots/Map, or resuming from Pause).
+        ApplyVisuals();
+
+        if (_state.Tick(Time.unscaledDeltaTime, isActive: true, out bool maskChanged))
+        {
+            if (maskChanged) PersistMask();
+            ApplyVisuals();
+        }
     }
 
-    private TextMeshProUGUI MakeText(string name, Vector2 pos, float font)
+    private bool IsGameplayRunning()
+    {
+        if (!gameObject.activeInHierarchy) return false;
+        var loop = FrontierGameLoop.Instance;
+        return loop == null || loop.State == RunState.Running;
+    }
+
+    private void PersistMask()
+    {
+        PlayerPrefs.SetInt(_key, _state.SeenMask);
+        PlayerPrefs.Save(); // persist once per marked hint, never per frame
+    }
+
+    private void ApplyVisuals()
+    {
+        if (_state.IsDone)
+        {
+            SetPanelsVisible(false, false);
+            enabled = false;
+            return;
+        }
+
+        bool running = IsGameplayRunning();
+        if (!running)
+        {
+            SetPanelsVisible(false, false);
+            return;
+        }
+
+        if (_state.Phase == IntroHintPhase.Loading)
+        {
+            SetPanelsVisible(loading: true, hint: false);
+        }
+        else if (_state.Phase == IntroHintPhase.Hint)
+        {
+            string expected = HintRules.HintText(_state.CurrentHint) + "  (tap to dismiss)";
+            if (_hintBody != null && _hintBody.text != expected) _hintBody.text = expected;
+            SetPanelsVisible(loading: false, hint: true);
+        }
+        else
+        {
+            SetPanelsVisible(loading: false, hint: false);
+        }
+    }
+
+    private void SetPanelsVisible(bool loading, bool hint)
+    {
+        if (_loadingRoot != null && _loadingRoot.activeSelf != loading) _loadingRoot.SetActive(loading);
+        if (_hintRoot != null && _hintRoot.activeSelf != hint) _hintRoot.SetActive(hint);
+    }
+
+    private static TextMeshProUGUI MakeText(string name, Transform parent, Vector2 pos, Vector2 size, float fontSize, Color color)
     {
         var go = new GameObject(name, typeof(RectTransform));
-        go.transform.SetParent(_panel.transform, false);
+        go.transform.SetParent(parent, false);
         var t = go.AddComponent<TextMeshProUGUI>();
-        t.fontSize = font; t.alignment = TextAlignmentOptions.Center; t.color = Color.white; t.raycastTarget = false;
+        UiKit.ApplyFont(t);
+        t.fontSize = fontSize;
+        t.alignment = TextAlignmentOptions.Center;
+        t.color = color;
+        t.raycastTarget = false;
         var rt = t.rectTransform;
         rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
-        rt.sizeDelta = new Vector2(400f, 40f);
+        rt.sizeDelta = size;
         rt.anchoredPosition = pos;
         return t;
     }

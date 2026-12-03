@@ -73,5 +73,48 @@ namespace ProjectFrontier.Farm.Tests
             inv3.LoadFrom(new InventorySaveData());   // old save without the field
             Assert.IsFalse(inv3.Toolbar.HasSelection);
         }
+
+        [Test] public void HotbarHasEightToolSlots_ThreeFilledAndFiveEmpty()
+        {
+            Assert.AreEqual(8, ToolbarState.SlotCount);
+            Assert.IsFalse(ToolbarState.IsEmpty(0));
+            Assert.IsFalse(ToolbarState.IsEmpty(1));
+            Assert.IsFalse(ToolbarState.IsEmpty(2));
+            for (int i = 3; i < ToolbarState.SlotCount; i++) Assert.IsTrue(ToolbarState.IsEmpty(i), "slot " + i);
+        }
+
+        [TestCase(0, ""), TestCase(1, "hoe"), TestCase(2, "watering can"), TestCase(3, "sickle")]
+        public void OldFourSlotSaves_StillLoadTheSameTool(int saved, string expectedTool)
+        {
+            // Saved value = selected slot + 1 (0 = none); widening 4 -> 8 slots must not change what old saves mean.
+            var t = new ToolbarState(); t.LoadSaved(saved);
+            Assert.AreEqual(expectedTool, t.SelectedToolId);
+        }
+
+        [Test] public void EveryValidSlot_RoundTripsThroughToSavedAndLoadSaved()
+        {
+            for (int i = 0; i < ToolbarState.SlotCount; i++)
+            {
+                var a = new ToolbarState();
+                bool selected = a.Select(i);
+                var b = new ToolbarState(); b.LoadSaved(a.ToSaved());
+                Assert.AreEqual(selected, b.HasSelection, "slot " + i);
+                if (selected) Assert.AreEqual(i, b.SelectedSlot);
+            }
+        }
+
+        [TestCase(9), TestCase(100), TestCase(int.MaxValue), TestCase(int.MinValue)]
+        public void SavedValuesBeyondTheEightSlots_LoadAsNone(int saved)
+        {
+            var t = new ToolbarState(); t.LoadSaved(saved);
+            Assert.IsFalse(t.HasSelection);
+        }
+
+        [Test] public void FiveEmptySlots_CannotBeSelected()
+        {
+            var t = new ToolbarState();
+            for (int i = 3; i < ToolbarState.SlotCount; i++) Assert.IsFalse(t.Select(i), "slot " + i);
+            Assert.IsFalse(t.HasSelection);
+        }
     }
 }

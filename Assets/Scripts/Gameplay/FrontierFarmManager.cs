@@ -168,8 +168,7 @@ namespace ProjectFrontier
             hudGo.transform.SetParent(transform, false);
             var hudRt = (RectTransform)hudGo.transform;
             hudRt.anchorMin = Vector2.zero; hudRt.anchorMax = Vector2.one; hudRt.offsetMin = hudRt.offsetMax = Vector2.zero;
-            EnergyHud.Create(hudRt, Energy);
-            StatusHud.Create(hudRt);
+            StatusHud.Create(hudRt, Energy);
             IntroHintsHud.Create(hudRt, SaveSlots.Active);
             ToolbarHud.Create(hudRt, Inventory.Toolbar);
             Pet.CatchUpDays(CurrentDay);

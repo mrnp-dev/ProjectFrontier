@@ -9,12 +9,20 @@ namespace ProjectFrontier.Farm
     /// </summary>
     public sealed class ToolbarState
     {
-        public const int SlotCount = 4;
+        public const int SlotCount = 8;
         public const int None = -1;
 
-        /// <summary>Placeholder tools per slot ("" = empty slot).</summary>
-        private static readonly string[] ToolIds = { "hoe", "watering can", "sickle", string.Empty };
-        private static readonly string[] ToolLabels = { "HOE", "WATER", "SICKLE", string.Empty };
+        /// <summary>Placeholder tools per slot ("" = empty slot). Keeps 8 tool slots (#197 owner decision #3).</summary>
+        private static readonly string[] ToolIds =
+        {
+            "hoe", "watering can", "sickle",
+            string.Empty, string.Empty, string.Empty, string.Empty, string.Empty
+        };
+        private static readonly string[] ToolLabels =
+        {
+            "HOE", "WATER", "SICKLE",
+            string.Empty, string.Empty, string.Empty, string.Empty, string.Empty
+        };
 
         public int SelectedSlot { get; private set; } = None;
         public bool HasSelection => SelectedSlot != None;

@@ -2,6 +2,7 @@
 using System.IO;
 using ProjectFrontier.Farm;
 using ProjectFrontier.Guild;
+using ProjectFrontier.Net;
 using TMPro;
 using Unity.Cinemachine;
 using UnityEditor;
@@ -640,40 +641,27 @@ namespace ProjectFrontier.Editor
             var hudRoot = CreateFullRect(canvasGo.transform, "GameplayHUD");
             shell.hudRoot = hudRoot;
 
-            // Top-Left Goal & Progress Card
-            var goalCard = CreateImage(hudRoot.transform, "GoalCard", uiPanel, FrontierPalette.WithAlpha(FrontierPalette.SlatePanel, 0.90f), raycast: false);
-            goalCard.type = UnityEngine.UI.Image.Type.Sliced;
-            SetAnchored(goalCard.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(24f, -20f), new Vector2(430f, 108f));
+            // Top-right cluster (#197 step 5): one compact clock/day/gold box + PAUSE beside it, inside a safe-area
+            // container so notches never cover it. GoalCard, GFX button, rank strip and guild button are gone from the HUD;
+            // goal progress lives in the Pause card, rank/XP in the Guild modal, GFX presets in Pause/Settings.
+            var topSafe = CreateFullRect(hudRoot.transform, "TopSafeArea");
+            topSafe.AddComponent<ProjectFrontier.TouchInput.SafeAreaFitter>();
+            topSafe.AddComponent<HudTopRightStyler>();
 
-            shell.goalText = CreateStyledTmp(goalCard.transform, "GoalText", "LANTERNS 0/5 · LIGHT THE HEARTH", 20f, FrontierPalette.HearthGold, TextAlignmentOptions.Left);
-            shell.goalText.textWrappingMode = TextWrappingModes.NoWrap;
-            shell.goalText.enableAutoSizing = true;
-            shell.goalText.fontSizeMin = 14f;
-            shell.goalText.fontSizeMax = 20f;
-            SetAnchored(shell.goalText.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -10f), new Vector2(-28f, 32f));
+            var infoBox = CreateImage(topSafe.transform, "HudInfoBox", uiPanel, FrontierPalette.WithAlpha(FrontierPalette.SlatePanel, 0.92f), raycast: false);
+            infoBox.type = UnityEngine.UI.Image.Type.Sliced;
+            SetAnchored(infoBox.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-HudLayoutRules.InfoBoxRightInset, -HudLayoutRules.ScreenMargin), new Vector2(HudLayoutRules.InfoBoxWidth, HudLayoutRules.InfoBoxHeight));
 
-            var barBg = CreateImage(goalCard.transform, "ProgressBarBg", uiSolid, FrontierPalette.InkDark, raycast: false);
-            SetAnchored(barBg.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -46f), new Vector2(-28f, 16f));
-            var barFill = CreateImage(barBg.transform, "ProgressBarFill", uiSolid, FrontierPalette.HearthGold, raycast: false);
-            barFill.type = UnityEngine.UI.Image.Type.Filled;
-            barFill.fillMethod = UnityEngine.UI.Image.FillMethod.Horizontal;
-            barFill.fillAmount = 0f;
-            StretchFill(barFill.rectTransform, 2f, 2f);
-            shell.progressFillImage = barFill;
-
-            shell.timerText = CreateStyledTmp(goalCard.transform, "TimerText", "DAY 1 \u00B7 MORNING 06:00", 18f, FrontierPalette.CreamParchment, TextAlignmentOptions.Left);
+            shell.timerText = CreateStyledTmp(infoBox.transform, "TimerText", "DAY 1 \u00B7 MORNING 06:00", 16f, FrontierPalette.CreamParchment, TextAlignmentOptions.Center);
             shell.timerText.textWrappingMode = TextWrappingModes.NoWrap;
-            shell.timerText.enableAutoSizing = false;
-            SetAnchored(shell.timerText.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 0f), new Vector2(14f, 10f), new Vector2(-28f, 28f));
+            shell.timerText.overflowMode = TextOverflowModes.Truncate;
+            shell.timerText.enableAutoSizing = true;
+            shell.timerText.fontSizeMin = 11f;
+            shell.timerText.fontSizeMax = 16f;
+            SetAnchored(shell.timerText.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -10f), new Vector2(-20f, 30f));
 
-            // Top-Right Controls (GFX Badge + Pause)
-            var gfxBtn = CreateStyledButton(hudRoot.transform, "HudGfxButton", uiPanel, "GFX: LOW", 18f, FrontierPalette.SlatePanel, FrontierPalette.HearthGold, out var gfxLbl);
-            SetAnchored(gfxBtn.GetComponent<RectTransform>(), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-150f, -20f), new Vector2(150f, 54f));
-            shell.hudSettingsButton = gfxBtn;
-            shell.presetBadgeText = gfxLbl;
-
-            var pauseBtn = CreateStyledButton(hudRoot.transform, "HudPauseButton", uiPanel, "PAUSE", 18f, FrontierPalette.SlatePanel, FrontierPalette.CreamParchment, out _);
-            SetAnchored(pauseBtn.GetComponent<RectTransform>(), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-24f, -20f), new Vector2(114f, 54f));
+            var pauseBtn = CreateStyledButton(topSafe.transform, "HudPauseButton", uiPanel, "PAUSE", 20f, FrontierPalette.SlatePanel, FrontierPalette.CreamParchment, out _);
+            SetAnchored(pauseBtn.GetComponent<RectTransform>(), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-HudLayoutRules.ScreenMargin, -HudLayoutRules.ScreenMargin), new Vector2(HudLayoutRules.PauseWidth, HudLayoutRules.PauseHeight));
             shell.hudPauseButton = pauseBtn;
 
             // Touch controls live in a safe-area container (#35) so notches, rounded corners and the gesture bar
@@ -725,8 +713,17 @@ namespace ProjectFrontier.Editor
             pauseCard.type = UnityEngine.UI.Image.Type.Sliced;
             SetAnchored(pauseCard.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(680f, 600f));
 
-            var pauseHeader = CreateStyledTmp(pauseCard.transform, "PauseTitle", "PAUSED · SETTINGS & GRAPHICS", 30f, FrontierPalette.HearthGold, TextAlignmentOptions.Center);
-            SetAnchored(pauseHeader.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -18f), new Vector2(620f, 42f));
+            var pauseHeader = CreateStyledTmp(pauseCard.transform, "PauseTitle", "PAUSED · SETTINGS & GRAPHICS", 26f, FrontierPalette.HearthGold, TextAlignmentOptions.Center);
+            SetAnchored(pauseHeader.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -10f), new Vector2(620f, 34f));
+
+            // Quest/goal status moved off the HUD into the Pause card (#197 step 5); minimal edit, full tabbed Pause is Step 6.
+            shell.goalText = CreateStyledTmp(pauseCard.transform, "PauseGoalText", "LANTERNS 0/5 · LIGHT THE HEARTH", 15f, FrontierPalette.CreamParchment, TextAlignmentOptions.Center);
+            shell.goalText.textWrappingMode = TextWrappingModes.NoWrap;
+            shell.goalText.overflowMode = TextOverflowModes.Truncate;
+            shell.goalText.enableAutoSizing = true;
+            shell.goalText.fontSizeMin = 11f;
+            shell.goalText.fontSizeMax = 15f;
+            SetAnchored(shell.goalText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -45f), new Vector2(620f, 24f));
 
             // Graphics Preset Buttons row
             shell.presetLowButton = CreateStyledButton(pauseCard.transform, "PresetLowBtn", uiPanel, "LOW", 18f, FrontierPalette.SlatePanel, FrontierPalette.CreamParchment, out _);
@@ -1073,28 +1070,25 @@ namespace ProjectFrontier.Editor
             farmUi.solidSprite = uiSolid;
             farmUi.tmpOutlineMaterial = AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/Generated/TmpUiOutline.mat");
 
-            // 1. Compact HUD Gold/Seed Strip + Bag Button (top-right, directly under GFX/PAUSE)
-            var goldStrip = CreateImage(hudParent, "HudGoldStrip", uiPanel, FrontierPalette.WithAlpha(FrontierPalette.SlatePanel, 0.90f), raycast: false);
-            goldStrip.type = UnityEngine.UI.Image.Type.Sliced;
-            SetAnchored(goldStrip.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-136f, -84f), new Vector2(224f, 44f));
-            var goldSeedTxt = CreateStyledTmp(goldStrip.transform, "HudGoldSeedText", "50G · MOONMINT (3)", 15f, FrontierPalette.HearthGold, TextAlignmentOptions.Center);
+            // 1. Gold/seed line inside the unified top-right info box (#197 step 5). The duplicate top-right BAG button is
+            //    gone: BAG is the 9th hotbar cell (ToolbarHud), so hudBagButton stays unbound.
+            Transform topSafeRoot = hudParent.Find("TopSafeArea");
+            Transform infoBoxRoot = topSafeRoot != null ? topSafeRoot.Find("HudInfoBox") : hudParent;
+            Transform buffParent = topSafeRoot != null ? topSafeRoot : hudParent;
+            var goldSeedTxt = CreateStyledTmp(infoBoxRoot, "HudGoldSeedText", "50G · MOONMINT (3)", 15f, FrontierPalette.HearthGold, TextAlignmentOptions.Center);
             goldSeedTxt.textWrappingMode = TextWrappingModes.NoWrap;
             goldSeedTxt.overflowMode = TextOverflowModes.Truncate;
             goldSeedTxt.enableAutoSizing = true;
             goldSeedTxt.fontSizeMin = 11f;
             goldSeedTxt.fontSizeMax = 15f;
-            goldSeedTxt.characterSpacing = 1.5f;
-            StretchFill(goldSeedTxt.rectTransform, 8f, 4f);
+            goldSeedTxt.characterSpacing = 1.2f;
+            SetAnchored(goldSeedTxt.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 10f), new Vector2(-20f, 28f));
             farmUi.hudGoldSeedText = goldSeedTxt;
 
-            var bagBtn = CreateStyledButton(hudParent, "HudBagButton", uiPanel, "BAG", 18f, FrontierPalette.FrontierTeal, FrontierPalette.CreamParchment, out _);
-            SetAnchored(bagBtn.GetComponent<RectTransform>(), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-24f, -84f), new Vector2(102f, 44f));
-            farmUi.hudBagButton = bagBtn;
-
-            // Active Potion Buff Badge (hidden until a potion buff is active)
-            var buffBadge = CreateImage(hudParent, "HudBuffBadge", uiPanel, FrontierPalette.WithAlpha(FrontierPalette.ElderIndigo, 0.92f), raycast: false);
+            // Active Potion Buff Badge (hidden until a potion buff is active), cleanly below the info box + PAUSE.
+            var buffBadge = CreateImage(buffParent, "HudBuffBadge", uiPanel, FrontierPalette.WithAlpha(FrontierPalette.ElderIndigo, 0.92f), raycast: false);
             buffBadge.type = UnityEngine.UI.Image.Type.Sliced;
-            SetAnchored(buffBadge.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-24f, -136f), new Vector2(336f, 30f));
+            SetAnchored(buffBadge.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-HudLayoutRules.ScreenMargin, -HudLayoutRules.BuffBadgeTopInset), new Vector2(HudLayoutRules.BuffBadgeWidth, HudLayoutRules.BuffBadgeHeight));
             var buffTxt = CreateStyledTmp(buffBadge.transform, "HudBuffText", string.Empty, 13f, FrontierPalette.HearthGold, TextAlignmentOptions.Center);
             buffTxt.textWrappingMode = TextWrappingModes.NoWrap;
             buffTxt.overflowMode = TextOverflowModes.Truncate;
@@ -1236,23 +1230,9 @@ namespace ProjectFrontier.Editor
             guildUi.solidSprite = uiSolid;
             guildUi.tmpOutlineMaterial = AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/Generated/TmpUiOutline.mat");
 
-            // 1. Compact HUD Guild Rank Strip + GUILD button (top-left, cleanly below GoalCard)
-            var rankStrip = CreateImage(hudParent, "HudGuildRankStrip", uiPanel, FrontierPalette.WithAlpha(FrontierPalette.SlatePanel, 0.90f), raycast: false);
-            rankStrip.type = UnityEngine.UI.Image.Type.Sliced;
-            SetAnchored(rankStrip.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(24f, -136f), new Vector2(312f, 38f));
-            var rankTxt = CreateStyledTmp(rankStrip.transform, "HudGuildRankText", "RANK: BRONZE · 0/100 XP", 14f, FrontierPalette.CreamParchment, TextAlignmentOptions.Center);
-            rankTxt.textWrappingMode = TextWrappingModes.NoWrap;
-            rankTxt.overflowMode = TextOverflowModes.Truncate;
-            rankTxt.enableAutoSizing = true;
-            rankTxt.fontSizeMin = 10f;
-            rankTxt.fontSizeMax = 14f;
-            rankTxt.characterSpacing = 1.4f;
-            StretchFill(rankTxt.rectTransform, 8f, 4f);
-            guildUi.hudRankSummaryText = rankTxt;
-
-            var guildBtn = CreateStyledButton(hudParent, "HudGuildButton", uiPanel, "GUILD", 16f, FrontierPalette.GuildNavy, FrontierPalette.HearthGold, out _);
-            SetAnchored(guildBtn.GetComponent<RectTransform>(), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(344f, -136f), new Vector2(110f, 38f));
-            guildUi.hudGuildButton = guildBtn;
+            // 1. Rank/XP and the GUILD button are no longer on the HUD (#197 step 5, owner decision #5): rank lives in the
+            //    guild modal (GuildModalRank); the board opens via Aldric / the Guild Board and the G shortcut. The
+            //    hudRankSummaryText / hudGuildButton fields stay unbound (FrontierGuildUI null-guards both).
 
             // 2. Modal Shell (Adventurers Guild Quest Board / Active Contracts / Rank Ledger)
             var modalRoot = CreateFullRect(hudParent, "GuildModal");
