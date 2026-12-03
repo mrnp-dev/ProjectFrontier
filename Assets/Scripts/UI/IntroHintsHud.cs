@@ -19,6 +19,8 @@ public sealed class IntroHintsHud : MonoBehaviour
     private IntroHintTimerState _state;
     private string _key;
     private string _tipLine;
+    private int _shownHint = -2;
+    private bool _wasRunning;
 
     private GameObject _loadingRoot;
     private TextMeshProUGUI _loadingTitle;
@@ -120,6 +122,8 @@ public sealed class IntroHintsHud : MonoBehaviour
 
     private void OnEnable() => ApplyVisuals();
 
+    private void OnDisable() => _wasRunning = false;
+
     private void Skip()
     {
         if (!IsGameplayRunning()) return;
@@ -135,12 +139,17 @@ public sealed class IntroHintsHud : MonoBehaviour
         bool running = IsGameplayRunning();
         if (!running)
         {
+            _wasRunning = false;
             SetPanelsVisible(false, false);
             return;
         }
 
         // Restore the active phase panel when entering Running (e.g. first appearance after Home/Slots/Map, or resuming from Pause).
-        ApplyVisuals();
+        if (!_wasRunning)
+        {
+            _wasRunning = true;
+            ApplyVisuals();
+        }
 
         if (_state.Tick(Time.unscaledDeltaTime, isActive: true, out bool maskChanged))
         {
@@ -184,8 +193,11 @@ public sealed class IntroHintsHud : MonoBehaviour
         }
         else if (_state.Phase == IntroHintPhase.Hint)
         {
-            string expected = HintRules.HintText(_state.CurrentHint) + "  (tap to dismiss)";
-            if (_hintBody != null && _hintBody.text != expected) _hintBody.text = expected;
+            if (_hintBody != null && _shownHint != _state.CurrentHint)
+            {
+                _shownHint = _state.CurrentHint;
+                _hintBody.text = HintRules.HintText(_shownHint) + "  (tap to dismiss)";
+            }
             SetPanelsVisible(loading: false, hint: true);
         }
         else
