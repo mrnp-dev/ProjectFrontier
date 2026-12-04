@@ -711,7 +711,7 @@ namespace ProjectFrontier.Editor
 
             var pauseCard = CreateImage(pauseRoot.transform, "PauseCard", uiPanel, FrontierPalette.SlatePanel, raycast: true);
             pauseCard.type = UnityEngine.UI.Image.Type.Sliced;
-            SetAnchored(pauseCard.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(680f, 600f));
+            SetAnchored(pauseCard.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(PauseMenuRules.CardWidth, PauseMenuRules.CardHeight));   // #197 step 6: tabbed card; PauseMenuView re-lays the controls into tab pages
 
             var pauseHeader = CreateStyledTmp(pauseCard.transform, "PauseTitle", "PAUSED · SETTINGS & GRAPHICS", 26f, FrontierPalette.HearthGold, TextAlignmentOptions.Center);
             SetAnchored(pauseHeader.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -10f), new Vector2(620f, 34f));

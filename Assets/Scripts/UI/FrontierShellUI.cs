@@ -93,6 +93,7 @@ namespace ProjectFrontier
         private RectTransform _interactRect;
         private Vector2 _interactHomeAnchorMin, _interactHomeAnchorMax, _interactHomePivot, _interactHomePos, _interactHomeSize;
         private bool _interactHomeCaptured;
+        private PauseMenuView _pauseView;
 
         // Day clock HUD (zero-alloc): refreshed only when day/phase/10-minute step changes.
         private readonly char[] _clockChars = new char[48];
@@ -102,6 +103,7 @@ namespace ProjectFrontier
         private void Start()
         {
             WireButtons();
+            _pauseView = PauseMenuView.Build(this);   // #197 step 6: tabbed Pause card over the scene's existing controls
             _flagStore = new PlayerPrefsFlagStore();
             _leftHand = LeftHandPrefs.Load(_flagStore);
             CaptureInteractHome();
@@ -269,27 +271,12 @@ namespace ProjectFrontier
 
         // ------------------------------------------------------------------ left-hand touch layout (#159)
 
-        /// <summary>Clones a styled settings button into a one-line toggle row below the settings sliders.</summary>
+        /// <summary>Left-hand toggle row: the button is built by <see cref="PauseMenuView"/> (Settings tab); this only wires it.</summary>
         private void CreateLeftHandToggle()
         {
-            if (presetLowButton == null) return;
-            Transform parent = presetLowButton.transform.parent;
-            if (parent == null) return;
-
-            if (parent is RectTransform card && card.sizeDelta.y < 700f) card.sizeDelta = new Vector2(card.sizeDelta.x, 700f);   // #196: room for the account rows (scene stays unchanged)
-            GameObject clone = Object.Instantiate(presetLowButton.gameObject, parent);
-            clone.name = "LeftHandLayoutButton";
-            _leftHandButton = clone.GetComponent<UnityEngine.UI.Button>();
-            if (_leftHandButton == null) return;
-
-            var rt = (RectTransform)clone.transform;
-            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 1f);
-            rt.pivot = new Vector2(0.5f, 1f);
-            rt.anchoredPosition = new Vector2(0f, -420f);
-            rt.sizeDelta = new Vector2(340f, 38f);   // #196: compact rows so Pause fits above RESUME/RESTART/TITLE
-            if (_leftHandButton.targetGraphic != null) _leftHandButton.targetGraphic.color = FrontierPalette.SlatePanel;
-
-            _leftHandLabel = clone.GetComponentInChildren<TextMeshProUGUI>(true);
+            if (_pauseView == null || _pauseView.LeftHandButton == null) return;
+            _leftHandButton = _pauseView.LeftHandButton;
+            _leftHandLabel = _leftHandButton.GetComponentInChildren<TextMeshProUGUI>(true);
             UpdateLeftHandLabel();
             _leftHandButton.onClick.RemoveAllListeners();
             _leftHandButton.onClick.AddListener(ToggleLeftHand);
@@ -302,27 +289,23 @@ namespace ProjectFrontier
         private float _signOutArmedUntil;
         private Coroutine _signOutReset;
 
-        /// <summary>Row under the left-hand toggle. Two taps (confirm), then signs out and reloads to the title, where the startup gate waits for Retry.</summary>
+        /// <summary>Account tab SIGN OUT: built by <see cref="PauseMenuView"/>; wired here. Two taps (confirm), then signs out and reloads to the title, where the startup gate waits for Retry.</summary>
         private void CreateSignOutButton()
         {
-            if (presetLowButton == null) return;
-            Transform parent = presetLowButton.transform.parent;
-            if (parent == null) return;
-            GameObject clone = Object.Instantiate(presetLowButton.gameObject, parent);
-            clone.name = "SignOutButton";
-            _signOutButton = clone.GetComponent<UnityEngine.UI.Button>();
-            if (_signOutButton == null) return;
-            var rt = (RectTransform)clone.transform;
-            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 1f);
-            rt.pivot = new Vector2(0.5f, 1f);
-            rt.anchoredPosition = new Vector2(0f, -462f);
-            rt.sizeDelta = new Vector2(340f, 38f);
-            if (_signOutButton.targetGraphic != null) _signOutButton.targetGraphic.color = FrontierPalette.SlatePanel;
-            _signOutLabel = clone.GetComponentInChildren<TextMeshProUGUI>(true);
+            if (_pauseView == null || _pauseView.SignOutButton == null) return;
+            _signOutButton = _pauseView.SignOutButton;
+            _signOutLabel = _signOutButton.GetComponentInChildren<TextMeshProUGUI>(true);
             if (_signOutLabel != null) _signOutLabel.text = ProjectFrontier.Net.SignOutRules.IdleLabel;
             _signOutButton.onClick.RemoveAllListeners();
             _signOutButton.onClick.AddListener(OnSignOutPressed);
-            AccountSection.Create(_signOutButton, -506f);   // #188: account rows under Sign out
+        }
+
+        /// <summary>Drops an armed SIGN OUT confirm (tab switch, Pause close).</summary>
+        public void ResetSignOutArm()
+        {
+            _signOutArmedUntil = 0f;
+            if (_signOutReset != null) { StopCoroutine(_signOutReset); _signOutReset = null; }
+            if (_signOutLabel != null) _signOutLabel.text = ProjectFrontier.Net.SignOutRules.IdleLabel;
         }
 
         private void OnSignOutPressed()
@@ -542,7 +525,9 @@ namespace ProjectFrontier
 
             if (customGraphicsGroup != null)
             {
-                customGraphicsGroup.SetActive(gfx.CurrentTier == GraphicsPresetTier.Custom);
+                bool custom = gfx.CurrentTier == GraphicsPresetTier.Custom;
+                customGraphicsGroup.SetActive(custom);
+                if (_pauseView != null) _pauseView.SetCustomExpanded(custom);
             }
             if (customFpsLabel != null) customFpsLabel.text = $"FPS: {cfg.targetFps}";
             if (customLightsLabel != null) customLightsLabel.text = $"2D LIGHTS: {(cfg.dynamicLights2D ? "ON" : "OFF")}";
@@ -552,8 +537,10 @@ namespace ProjectFrontier
 
         private static void TintPresetButton(UnityEngine.UI.Button btn, bool selected)
         {
-            if (btn == null || btn.targetGraphic == null) return;
-            btn.targetGraphic.color = selected ? FrontierPalette.FrontierTeal : FrontierPalette.SlatePanel;
+            if (btn == null) return;
+            UiKit.StyleButton(btn, selected ? UiButtonStyle.Primary : UiButtonStyle.Secondary, true);   // #197 step 6: shared UiKit look (>=84u touch height)
+            var lbl = btn.GetComponentInChildren<TextMeshProUGUI>(true);
+            if (lbl != null) lbl.color = selected ? Color.white : FrontierPalette.CreamParchment;
         }
 
         private void HandleStateChanged(RunState state)
@@ -576,6 +563,7 @@ namespace ProjectFrontier
             bool isEndState = state == RunState.Won || state == RunState.Lost;
             bool deferEndReveal = isEndState && !instant && endScreenRevealDelay > 0.01f;
 
+            if (state != RunState.Ready) _homeSettingsOpen = false;
             if (titleRoot != null) titleRoot.SetActive(state == RunState.Ready);
             if (hudRoot != null) hudRoot.SetActive(state == RunState.Running);
             if (pauseRoot != null) pauseRoot.SetActive(state == RunState.Paused);
