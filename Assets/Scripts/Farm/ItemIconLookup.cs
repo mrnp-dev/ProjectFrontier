@@ -33,6 +33,7 @@ namespace ProjectFrontier.Farm
             ItemCategory.Seed => "placeholder_seed",
             ItemCategory.Herb => "placeholder_herb",
             ItemCategory.Potion => "placeholder_potion",
+            ItemCategory.Food => "placeholder_food",
             _ => "placeholder_material"
         };
 
