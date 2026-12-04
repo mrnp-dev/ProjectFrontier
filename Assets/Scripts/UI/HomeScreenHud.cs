@@ -14,6 +14,7 @@ public sealed class HomeScreenHud : MonoBehaviour
 {
     private FrontierShellUI _shell;
     private TextMeshProUGUI _status, _playLabel, _hint;
+    private GameObject _notice;
     private Button _play, _signIn;
     private bool _shownSignedOut, _signInBusy;
     private ConnectionState _shownState = (ConnectionState)(-1);
@@ -48,23 +49,27 @@ public sealed class HomeScreenHud : MonoBehaviour
         if (shell.titleStartButton != null) shell.titleStartButton.gameObject.SetActive(false); // replaced by PLAY below
         UiKit.Prewarm();
         Sprite solid = PixelArtFactory.GetSolidUiSprite();
-
+        StyleTitleArt(shell);
         _play = MakeButton("PlayButton", solid, new Vector2(0.5f, HomeScreenRules.PlayAnchorY), new Vector2(380f, HomeScreenRules.PlayHeight), 34f, Color.white, out _playLabel);
         UiKit.StyleButton(_play, UiButtonStyle.Primary);
+        MenuArt.ApplyButtonFrame(_play.GetComponent<Image>());
         _play.onClick.AddListener(OnPlay);
         _slots = SaveSlotsPanel.Create(transform, SaveSlots.Active, ShowMap);
         _map = MapSelectPanel.Create(transform, OnAreaPicked, OnMapBack);
         _autoStart = SaveSlots.AutoStartAfterReload; SaveSlots.AutoStartAfterReload = false;
         Button settings = MakeButton("SettingsButton", solid, new Vector2(0.5f, HomeScreenRules.SettingsAnchorY), new Vector2(380f, HomeScreenRules.SecondaryHeight), 26f, Color.white, out var sl);
         UiKit.StyleButton(settings, UiButtonStyle.Secondary);
+        MenuArt.ApplyButtonFrame(settings.GetComponent<Image>());
         sl.text = "SETTINGS";
         settings.onClick.AddListener(() => { SynthAudioManager.Instance?.PlayUiClick(); _shell.OpenSettingsFromHome(); });
         Button quit = MakeButton("QuitButton", solid, new Vector2(0.5f, HomeScreenRules.QuitAnchorY), new Vector2(380f, HomeScreenRules.SecondaryHeight), 26f, Color.white, out var ql);
         UiKit.StyleButton(quit, UiButtonStyle.Secondary);
+        MenuArt.ApplyButtonFrame(quit.GetComponent<Image>());
         ql.text = "QUIT";
         quit.onClick.AddListener(DoQuit);
         _signIn = MakeButton("SignInButton", solid, new Vector2(1f, 1f), new Vector2(HomeScreenRules.SignInWidth, HomeScreenRules.SignInHeight), 22f, Color.white, out TextMeshProUGUI sil);
         UiKit.StyleButton(_signIn, UiButtonStyle.Secondary);
+        MenuArt.ApplyButtonFrame(_signIn.GetComponent<Image>());
         var sr = (RectTransform)_signIn.transform;
         sr.pivot = new Vector2(1f, 1f); sr.anchoredPosition = new Vector2(-HomeScreenRules.SignInMargin, -HomeScreenRules.SignInMargin);   // top-right corner of the safe area
         sil.text = LocalPlayRules.SignInLabel;
@@ -76,9 +81,15 @@ public sealed class HomeScreenHud : MonoBehaviour
         var cr = (RectTransform)chip.transform; cr.anchorMin = cr.anchorMax = new Vector2(0.5f, HomeScreenRules.StatusAnchorY); cr.pivot = new Vector2(0.5f, 0.5f); cr.anchoredPosition = Vector2.zero; cr.sizeDelta = new Vector2(560f, HomeScreenRules.StatusHeight);
         var ci = chip.GetComponent<Image>(); UiKit.StylePanel(ci, dark: true); ci.raycastTarget = false;
         _status = MakeText("StatusText", new Vector2(0.5f, HomeScreenRules.StatusAnchorY), new Vector2(540f, 30f), 22f, TextAlignmentOptions.Center);
-        _hint = MakeText("QuitHint", new Vector2(0.5f, 0.04f), new Vector2(520f, 30f), 18f, TextAlignmentOptions.Center);
+        _notice = new GameObject("NoticeChip", typeof(RectTransform), typeof(Image));   // sign-in failure + "press back again": its own slot, clear of QUIT/PLAY/SIGN IN/status (#207)
+        _notice.transform.SetParent(_content, false);
+        var nr = (RectTransform)_notice.transform; nr.anchorMin = nr.anchorMax = new Vector2(0.5f, HomeScreenRules.NoticeAnchorY); nr.pivot = new Vector2(0.5f, 0.5f);
+        nr.anchoredPosition = Vector2.zero; nr.sizeDelta = new Vector2(HomeScreenRules.NoticeWidth, HomeScreenRules.NoticeHeight);
+        var ni = _notice.GetComponent<Image>(); UiKit.StylePanel(ni, dark: true); ni.raycastTarget = false;
+        _hint = MakeText("QuitHint", Vector2.zero, new Vector2(HomeScreenRules.NoticeWidth, HomeScreenRules.NoticeHeight), 18f, TextAlignmentOptions.Center, _notice.transform);
+        var hr = _hint.rectTransform; hr.anchorMin = Vector2.zero; hr.anchorMax = Vector2.one; hr.offsetMin = hr.offsetMax = Vector2.zero;
         _hint.text = HomeScreenRules.QuitHint;
-        _hint.gameObject.SetActive(false);
+        _notice.SetActive(false);
         TextMeshProUGUI ver = MakeText("VersionText", new Vector2(1f, 0f), new Vector2(240f, 26f), 16f, TextAlignmentOptions.Right);
         var vr = ver.rectTransform; vr.pivot = new Vector2(1f, 0f); vr.anchoredPosition = new Vector2(-16f, 12f);
         ver.text = "v" + Application.version;   // built once
@@ -99,7 +110,7 @@ public sealed class HomeScreenHud : MonoBehaviour
         for (int i = 0; i < title.childCount; i++)
         {
             Transform c = title.GetChild(i);
-            if (c != transform && c.GetComponent<Button>() == null) c.gameObject.SetActive(true);
+            if (c != transform && c.GetComponent<Button>() == null) c.gameObject.SetActive(TitleArtShown(c.name, true));
         }
         _page = (MenuPage)(-1);
     }
@@ -119,14 +130,49 @@ public sealed class HomeScreenHud : MonoBehaviour
             Transform c = title.GetChild(i);
             if (c == transform) continue;
             if (c.GetComponent<Button>() != null) continue;   // the replaced start button stays off
-            c.gameObject.SetActive(home);                       // scrim/banner art belong to the Home page only
+            c.gameObject.SetActive(TitleArtShown(c.name, home));   // the logo plank belongs to the Home page only; the old world scrim never shows (the stage replaces it)
         }
+    }
+
+    private const string ScrimName = "TitleScrim", CardName = "TitleCard";
+
+    private static bool TitleArtShown(string childName, bool home) => home && childName != ScrimName;
+
+    /// <summary>
+    /// Re-lays the scene's title art at runtime (no scene regen, #208): the world scrim is dropped (the sky backdrop replaces it) and the
+    /// TitleCard becomes the logo plank at the top centre. The menu_logo art slot, when supplied, replaces the placeholder title text.
+    /// </summary>
+    private static void StyleTitleArt(FrontierShellUI shell)
+    {
+        Transform title = shell.titleRoot.transform;
+        Transform scrim = title.Find(ScrimName);
+        if (scrim != null) scrim.gameObject.SetActive(false);
+        Transform card = title.Find(CardName);
+        if (card == null) return;
+        var rt = (RectTransform)card;
+        rt.anchorMin = rt.anchorMax = new Vector2(0.5f, HomeScreenRules.BannerAnchorY);
+        rt.anchoredPosition = Vector2.zero;
+        rt.sizeDelta = new Vector2(HomeScreenRules.BannerWidth, HomeScreenRules.BannerHeight);
+        var img = card.GetComponent<Image>();
+        if (img != null) { UiKit.StylePanel(img, dark: true); MenuArt.ApplyPanelFrame(img); }
+        foreach (Transform t in card)
+        {
+            var tr = (RectTransform)t;
+            tr.sizeDelta = new Vector2(HomeScreenRules.BannerWidth - 40f, tr.sizeDelta.y);
+        }
+        Sprite logo = MenuArt.Load(MenuStageRules.ArtLogo);
+        if (logo == null) return;
+        foreach (Transform t in card) t.gameObject.SetActive(false);   // art replaces the text placeholder
+        var lg = new GameObject("LogoArt", typeof(RectTransform), typeof(Image));
+        lg.transform.SetParent(card, false);
+        var lr = (RectTransform)lg.transform; lr.anchorMin = Vector2.zero; lr.anchorMax = Vector2.one; lr.offsetMin = new Vector2(16f, 12f); lr.offsetMax = new Vector2(-16f, -12f);
+        var li = lg.GetComponent<Image>(); li.sprite = logo; li.preserveAspect = true; li.raycastTarget = false;
     }
 
     private void Update()
     {
         if (Time.unscaledTime >= _nextPoll) { _nextPoll = Time.unscaledTime + 0.5f; Refresh(force: false); }
-        if (_hint.gameObject.activeSelf && Time.unscaledTimeAsDouble > _hintUntil) _hint.gameObject.SetActive(false);
+        if (_notice.activeSelf && Time.unscaledTimeAsDouble > _hintUntil) _notice.SetActive(false);
         var kb = Keyboard.current;
         if (kb != null && kb.escapeKey.wasPressedThisFrame) OnBack();   // Android back arrives as Escape
     }
@@ -141,7 +187,7 @@ public sealed class HomeScreenHud : MonoBehaviour
         if (HomeScreenRules.OnBack(ref _lastBack, now) == HomeBackResult.Quit) { DoQuit(); return; }
         _hint.text = HomeScreenRules.QuitHint;
         _hintUntil = now + HomeScreenRules.BackQuitWindowSeconds;
-        _hint.gameObject.SetActive(true);
+        _notice.SetActive(true);
     }
 
     private void OnPlay()
@@ -175,7 +221,7 @@ public sealed class HomeScreenHud : MonoBehaviour
         PlayerAuthentication.SignOut();   // sign-in failed: stay in local play
         _ = net?.RunStartupCheckAsync();
         _hint.text = LocalPlayRules.SignInFailedMessage;
-        _hint.gameObject.SetActive(true);
+        _notice.SetActive(true);
         _hintUntil = Time.unscaledTimeAsDouble + 3.0;
         _signInBusy = false;
     }

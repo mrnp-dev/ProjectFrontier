@@ -101,6 +101,7 @@ namespace ProjectFrontier
 
         private void LateUpdate()
         {
+            if (FrontierGameLoop.AtMenuStage) return;   // menu stage (#208)
             if (!TryGetView(out ViewRect view)) return;
             for (int h = 0; h < _members.Count; h++)
             {

@@ -109,6 +109,7 @@ namespace ProjectFrontier
 
         private void LateUpdate()
         {
+            if (FrontierGameLoop.AtMenuStage) return;   // menu stage (#208)
             var day = FrontierDayCycleManager.Instance;
             if (day == null) return;
 

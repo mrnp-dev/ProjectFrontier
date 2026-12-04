@@ -37,7 +37,7 @@ public sealed class MapSelectPanel : MonoBehaviour
         var rt = (RectTransform)go.transform;
         rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.offsetMin = rt.offsetMax = Vector2.zero;
         var scrim = go.GetComponent<Image>();
-        scrim.color = FrontierPalette.InkDark;
+        scrim.color = FrontierPalette.WithAlpha(FrontierPalette.InkDark, MenuStageRules.PanelScrimAlpha);   // translucent: the menu stage backdrop shows through (#208)
         scrim.raycastTarget = true;
         UiKit.Prewarm();
         var p = go.AddComponent<MapSelectPanel>();

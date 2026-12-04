@@ -114,6 +114,7 @@ namespace ProjectFrontier
 
         private void Update()
         {
+            if (FrontierGameLoop.AtMenuStage) return;   // menu stage (#208)
             if (_onScreen && promptIndicator != null && promptIndicator.gameObject.activeSelf)
             {
                 float bob = Mathf.Sin(Time.time * 4.5f) * 0.06f;

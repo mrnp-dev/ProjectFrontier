@@ -29,6 +29,7 @@ namespace ProjectFrontier
 
         private void Update()
         {
+            if (FrontierGameLoop.AtMenuStage) return;   // menu stage (#208)
             if (_collected) return;
             float bob = Mathf.Sin(Time.time * 3.2f + _phase) * 0.08f;
             transform.position = _basePos + new Vector3(0f, bob, 0f);

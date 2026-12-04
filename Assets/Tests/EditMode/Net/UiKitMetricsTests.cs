@@ -50,7 +50,8 @@ namespace ProjectFrontier.Net.Tests
         [Test] public void SignInButtonIsTouchSizedAndClearsBannerAndChip()
         {
             Assert.GreaterOrEqual(HomeScreenRules.SignInHeight, UiKitMetrics.MinTouch);
-            Assert.GreaterOrEqual(HomeScreenRules.SignInGapAboveBanner(), UiKitMetrics.Gap);   // corner button sits above the banner (and so above the chip and stack)
+            Assert.GreaterOrEqual(HomeScreenRules.SignInGapToBanner(UiKitMetrics.ReferenceWidth), UiKitMetrics.Gap);   // corner button clears the logo plank sideways at the narrowest (16:9) width
+            Assert.GreaterOrEqual(HomeScreenRules.SignInGapToBanner(1560f), UiKitMetrics.Gap);   // and on 20:9
             Assert.GreaterOrEqual(HomeScreenRules.SignInMargin, UiKitMetrics.Pad);
         }
 

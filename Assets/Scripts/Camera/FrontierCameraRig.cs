@@ -84,6 +84,7 @@ namespace ProjectFrontier
 
             if (isTitle)
             {
+                if (FrontierGameLoop.AtMenuStage) return;   // menu stage (#208): the world is not drawn, so no title pan
                 _panTime += Time.unscaledDeltaTime * titlePanSpeed;
                 float x = Mathf.Sin(_panTime * 0.45f) * titlePanRadiusX;
                 float y = Mathf.Cos(_panTime * 0.30f) * titlePanRadiusY;
