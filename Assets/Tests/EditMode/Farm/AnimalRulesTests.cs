@@ -76,7 +76,7 @@ namespace ProjectFrontier.Farm.Tests
             Assert.AreEqual(AnimalTable.Chicken.MaxEggsStored, state.EggsStored);
         }
 
-        [Test] public void Advance_NegativeAndNaNNElapsed_ChangesNothing()
+        [Test] public void Advance_NegativeAndNanElapsed_ChangesNothing()
         {
             var state = new AnimalState();
             AnimalRules.Feed(state, AnimalTable.Chicken);
@@ -165,18 +165,38 @@ namespace ProjectFrontier.Farm.Tests
             Assert.IsNull(AnimalTable.Get((AnimalKind)99));
         }
 
+        [Test] public void Advance_ProgressCarriesAcrossHungryGap()
+        {
+            var state = new AnimalState();
+            AnimalRules.Feed(state, AnimalTable.Chicken);            // 1800 s fed
+            AnimalRules.Advance(state, AnimalTable.Chicken, 1000f);  // 1000 s fed: 1 egg, 400 s progress, 800 s fed left
+            Assert.AreEqual(1, state.EggsStored);
+            AnimalRules.Advance(state, AnimalTable.Chicken, 5000f);  // only the 800 s fed part counts; 4200 s hungry
+            Assert.AreEqual(3, state.EggsStored);
+            Assert.AreEqual(0f, state.EggProgressSec);
+            Assert.AreEqual(0f, state.FedRemainingSec);
+
+            AnimalRules.Feed(state, AnimalTable.Chicken);
+            AnimalRules.Advance(state, AnimalTable.Chicken, 300f);
+            Assert.AreEqual(300f, state.EggProgressSec, 0.001f);
+            Assert.AreEqual(3, state.EggsStored);
+        }
+
         [Test] public void Advance_DoesNotAllocate()
         {
+            // GC.GetAllocatedBytesForCurrentThread always returns 0 on Unity Mono, so it cannot
+            // detect allocation here. GC.GetTotalMemory(false) does; the control run showed about
+            // 667 KB for 100,000 small allocations, so a 64 KB bound separates the two cases.
             var state = new AnimalState();
             for (int i = 0; i < 10; i++) AnimalRules.Feed(state, AnimalTable.Chicken);
             AnimalRules.Advance(state, AnimalTable.Chicken, 1f); // warm up JIT before measuring
 
-            long before = System.GC.GetAllocatedBytesForCurrentThread();
-            for (int i = 0; i < 1000; i++)
+            long before = System.GC.GetTotalMemory(false);
+            for (int i = 0; i < 100000; i++)
                 AnimalRules.Advance(state, AnimalTable.Chicken, 1f);
-            long after = System.GC.GetAllocatedBytesForCurrentThread();
+            long delta = System.GC.GetTotalMemory(false) - before;
 
-            Assert.AreEqual(0L, after - before);
+            Assert.Less(delta, 65536L);
         }
     }
 }

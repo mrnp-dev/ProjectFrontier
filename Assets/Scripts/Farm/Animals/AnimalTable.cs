@@ -13,8 +13,8 @@ namespace ProjectFrontier.Farm
         public const int ChickenMeatYield = 2;
         public const int ChickenEggSellValue = 12;
 
-        /// <summary>Feed stacking cap: 2 x one feed duration.</summary>
-        public const float MaxFedStackSec = 3600f * 2f;
+        /// <summary>Feed stacking cap: 4 feeds at 1800 s each (2 hours).</summary>
+        public const float MaxFedStackSec = 4f * ChickenFeedDurationSec;
 
         /// <summary>Clamp for offline catch-up input: 30 days.</summary>
         public const float MaxElapsedSec = 30f * 86400f;
