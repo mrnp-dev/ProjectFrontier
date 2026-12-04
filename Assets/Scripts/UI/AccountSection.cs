@@ -5,74 +5,111 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// Account rows in Pause/Settings (#188 slice 2): Guest / Play Games status, LINK button, conflict choice with explicit confirm.
-/// Built once from the existing button style; text is set only on state change, no per-frame work.
+/// Account rows on the Pause/Settings ACCOUNT tab (#188 slice 2, laid out by #197 step 6): Guest / Play Games status,
+/// LINK button, and the save-conflict choice with an explicit two-tap confirm.
+/// Built once into the page it is given; text is set only on open or state change, no per-frame work.
+/// Buttons use the shared UiKit styling and the 48 dp touch height from <see cref="PauseMenuRules"/>.
 /// </summary>
 public sealed class AccountSection : MonoBehaviour
 {
+    private const string LoadIdleLabel = "LOAD PLAY GAMES SAVE";
+
     private Button _link, _keep, _load;
     private TextMeshProUGUI _status, _linkLabel, _keepLabel, _loadLabel;
+    private RectTransform _statusRect;
     private float _confirmUntil;
     private bool _busy;
+    private bool _conflict;
     private Coroutine _confirmReset;
 
-    public static AccountSection Create(Button template, float top)
+    /// <summary>Builds the section into <paramref name="page"/>; <paramref name="template"/> is cloned for each button.</summary>
+    public static AccountSection Create(Button template, RectTransform page)
     {
-        Transform parent = template.transform.parent;
         var go = new GameObject("AccountSection", typeof(RectTransform));
-        go.transform.SetParent(parent, false);
+        go.transform.SetParent(page, false);
         var s = go.AddComponent<AccountSection>();
-        s.Build(template, top);
+        s.Build(template, page);
         return s;
     }
 
-    private void Build(Button template, float top)
+    private void Build(Button template, RectTransform page)
     {
-        _status = MakeText(template, top);
-        _link = MakeButton(template, top - 28f, out _linkLabel, OnLink);
-        _keep = MakeButton(template, top - 28f, out _keepLabel, OnKeep);
-        _load = MakeButton(template, top - 68f, out _loadLabel, OnLoad);
+        _status = MakeText(page);
+        _statusRect = _status.rectTransform;
+        float rowW = PauseMenuRules.ColumnWidth;
+        float rowX = (PauseMenuRules.ContentWidth - rowW) * 0.5f;
+        float h = PauseMenuRules.ButtonHeight;
+        float linkY = PauseMenuRules.TextRow + PauseMenuRules.Gap;
+        float keepY = linkY + 2f * PauseMenuRules.TextRow + PauseMenuRules.Gap;   // conflict status is three rows tall
+        float loadY = keepY + h + PauseMenuRules.Gap;
+
+        _link = MakeButton(template, page, "AccountLinkButton", rowX, linkY, rowW, h, UiButtonStyle.Primary, OnLink, out _linkLabel);
+        _keep = MakeButton(template, page, "AccountKeepButton", rowX, keepY, rowW, h, UiButtonStyle.Secondary, OnKeep, out _keepLabel);
+        _load = MakeButton(template, page, "AccountLoadButton", rowX, loadY, rowW, h, UiButtonStyle.Danger, OnLoad, out _loadLabel);
         _keepLabel.text = "KEEP THIS PHONE'S GAME";
-        _loadLabel.text = "LOAD PLAY GAMES SAVE";
+        _loadLabel.text = LoadIdleLabel;
         ShowConflict(false);
         Refresh(null);
     }
 
-    private TextMeshProUGUI MakeText(Button template, float y)
+    private static TextMeshProUGUI MakeText(RectTransform page)
     {
         var go = new GameObject("AccountStatus", typeof(RectTransform));
-        go.transform.SetParent(transform.parent, false);
+        go.transform.SetParent(page, false);
         var t = go.AddComponent<TextMeshProUGUI>();
-        var src = template.GetComponentInChildren<TextMeshProUGUI>(true);
-        if (src != null) { t.font = src.font; t.fontSize = Mathf.Max(10f, src.fontSize * 0.8f); }
-        t.alignment = TextAlignmentOptions.Center; t.color = Color.white; t.raycastTarget = false;
-        t.enableWordWrapping = true;
+        UiKit.ApplyFont(t);
+        t.fontSize = 22f;
+        t.enableAutoSizing = true; t.fontSizeMin = 14f; t.fontSizeMax = 22f;
+        t.alignment = TextAlignmentOptions.Center; t.color = FrontierPalette.InkDark; t.raycastTarget = false;
+        t.textWrappingMode = TextWrappingModes.Normal;
+        t.overflowMode = TextOverflowModes.Truncate;
         var rt = t.rectTransform;
-        rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 1f); rt.pivot = new Vector2(0.5f, 1f);
-        rt.anchoredPosition = new Vector2(0f, y); rt.sizeDelta = new Vector2(340f, 28f);
+        rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f); rt.pivot = new Vector2(0f, 1f);
+        rt.anchoredPosition = Vector2.zero; rt.sizeDelta = new Vector2(PauseMenuRules.ContentWidth, PauseMenuRules.TextRow);
         return t;
     }
 
-    private Button MakeButton(Button template, float y, out TextMeshProUGUI label, UnityEngine.Events.UnityAction click)
+    private static Button MakeButton(Button template, RectTransform page, string name, float x, float y, float w, float h,
+        UiButtonStyle style, UnityEngine.Events.UnityAction click, out TextMeshProUGUI label)
     {
-        GameObject c = Instantiate(template.gameObject, transform.parent);
-        c.name = "AccountButton";
+        GameObject c = Instantiate(template.gameObject, page);
+        c.name = name;
+        c.SetActive(true);
         var b = c.GetComponent<Button>();
         var rt = (RectTransform)c.transform;
-        rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 1f); rt.pivot = new Vector2(0.5f, 1f);
-        rt.anchoredPosition = new Vector2(0f, y); rt.sizeDelta = new Vector2(340f, 38f);
-        label = c.GetComponentInChildren<TextMeshProUGUI>(true);
+        rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f); rt.pivot = new Vector2(0f, 1f);
+        rt.anchoredPosition = new Vector2(x, -y); rt.sizeDelta = new Vector2(w, h);
         b.onClick.RemoveAllListeners(); b.onClick.AddListener(click);
+        UiKit.StyleButton(b, style, true);
+        label = c.GetComponentInChildren<TextMeshProUGUI>(true);
+        label.color = style == UiButtonStyle.Secondary ? FrontierPalette.CreamParchment : Color.white;
+        label.enableAutoSizing = true; label.fontSizeMin = 14f; label.fontSizeMax = 22f;
+        label.textWrappingMode = TextWrappingModes.NoWrap;
         return b;
+    }
+
+    /// <summary>Called when the ACCOUNT tab is shown: refreshes the status line unless a conflict message is on screen.</summary>
+    public void OnShown()
+    {
+        if (!_conflict) Refresh(null);
+    }
+
+    /// <summary>Drops an armed LOAD confirm (tab switch, Pause close). Leaves the conflict view as it is.</summary>
+    public void ResetArmed()
+    {
+        _confirmUntil = 0f;
+        if (_confirmReset != null) { StopCoroutine(_confirmReset); _confirmReset = null; }
+        if (_loadLabel != null) _loadLabel.text = LoadIdleLabel;
     }
 
     private void ShowConflict(bool on)
     {
+        _conflict = on;
         _keep.gameObject.SetActive(on); _load.gameObject.SetActive(on);
         _link.gameObject.SetActive(!on);
-        _confirmUntil = 0f;
-        if (_confirmReset != null) { StopCoroutine(_confirmReset); _confirmReset = null; }
-        if (_loadLabel != null) _loadLabel.text = "LOAD PLAY GAMES SAVE";
+        float rows = on ? 3f : 1f;   // the conflict message needs three rows; the normal status one
+        _statusRect.sizeDelta = new Vector2(PauseMenuRules.ContentWidth, rows * PauseMenuRules.TextRow + (rows - 1f) * 0f);
+        ResetArmed();
     }
 
     private void Refresh(string message)
@@ -108,7 +145,7 @@ public sealed class AccountSection : MonoBehaviour
         yield return new WaitForSecondsRealtime(SignOutRules.ConfirmWindowSeconds);
         _confirmUntil = 0f;
         _confirmReset = null;
-        if (_loadLabel != null) _loadLabel.text = "LOAD PLAY GAMES SAVE";
+        if (_loadLabel != null) _loadLabel.text = LoadIdleLabel;
     }
 
     private async void OnLoad()
