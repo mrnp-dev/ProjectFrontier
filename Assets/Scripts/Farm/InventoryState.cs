@@ -31,6 +31,11 @@ namespace ProjectFrontier.Farm
         public string selectedSeedId;
         /// <summary>Toolbar selection + 1 (#96). Optional: missing in older saves = 0 = nothing selected. No version bump.</summary>
         public int selectedToolSlot;
+        /// <summary>Gear pieces (#219, docs/ITEM_MODEL.md section 4). Optional: missing/empty in older saves = rebuilt from weaponTier/armorTier. No version bump.</summary>
+        public List<GearInstanceData> gear = new List<GearInstanceData>();
+        /// <summary>Id of the equipped weapon/armor piece in <see cref="gear"/>. Optional: empty in older saves.</summary>
+        public string equippedWeaponId;
+        public string equippedArmorId;
         public List<ItemStackData> items = new List<ItemStackData>();
         public List<string> unlockedRecipes = new List<string>();
         public List<ActiveBuffData> activeBuffs = new List<ActiveBuffData>();
@@ -61,6 +66,16 @@ namespace ProjectFrontier.Farm
         public event Action Changed;
         public ToolbarState Toolbar { get; } = new ToolbarState();
 
+        private readonly GearSaveRules.Result _gear = new GearSaveRules.Result();
+
+        /// <summary>Gear pieces the player owns (#219). The forge tiers above stay the source for combat until later steps wire gear in.</summary>
+        public IReadOnlyList<GearInstance> Gear => _gear.Gear;
+        public string EquippedWeaponId => _gear.EquippedWeaponId;
+        public string EquippedArmorId => _gear.EquippedArmorId;
+
+        public GearInstance GetEquippedGear(GearSlot slot)
+            => GearSaveRules.Find(_gear.Gear, slot == GearSlot.Weapon ? _gear.EquippedWeaponId : _gear.EquippedArmorId);
+
         public InventoryState(bool seedStarterKit = true)
         {
             Reset(seedStarterKit);
@@ -73,6 +88,7 @@ namespace ProjectFrontier.Farm
             _activeBuffs.Clear();
             WeaponTier = 0;
             ArmorTier = 0;
+            GearSaveRules.Normalize(null, null, null, 0, 0, _gear);
 
             for (int i = 0; i < ItemCatalog.AllRecipes.Length; i++)
             {
@@ -198,9 +214,21 @@ namespace ProjectFrontier.Farm
             Gold -= goldCost;
             if (slot == GearSlot.Weapon) WeaponTier = next.Tier;
             else ArmorTier = next.Tier;
+            EquipForgedPiece(slot, next.Tier);
             forged = next;
             Changed?.Invoke();
             return true;
+        }
+
+        // The forged piece replaces the one it upgrades, so the saved gear never disagrees with weaponTier/armorTier.
+        private void EquipForgedPiece(GearSlot slot, int forgeTier)
+        {
+            GearInstance old = GetEquippedGear(slot);
+            if (old != null) _gear.Gear.Remove(old);
+            GearInstance made = GearSaveRules.CreateForForgeTier(slot, forgeTier, _gear.Gear);
+            _gear.Gear.Add(made);
+            if (slot == GearSlot.Weapon) _gear.EquippedWeaponId = made.Id;
+            else _gear.EquippedArmorId = made.Id;
         }
 
         public bool IsRecipeUnlocked(string recipeId) =>
@@ -375,8 +403,15 @@ namespace ProjectFrontier.Farm
                 weaponTier = WeaponTier,
                 armorTier = ArmorTier,
                 selectedSeedId = SelectedSeedId,
-                selectedToolSlot = Toolbar.ToSaved()
+                selectedToolSlot = Toolbar.ToSaved(),
+                equippedWeaponId = _gear.EquippedWeaponId,
+                equippedArmorId = _gear.EquippedArmorId
             };
+            for (int i = 0; i < _gear.Gear.Count; i++)
+            {
+                GearInstance g = _gear.Gear[i];
+                data.gear.Add(new GearInstanceData { id = g.Id, defId = g.DefId, tier = g.Tier, durability = g.Durability, rolledSeed = g.RolledSeed });
+            }
             for (int i = 0; i < ItemCatalog.AllItems.Length; i++)
             {
                 string id = ItemCatalog.AllItems[i].Id;
@@ -424,6 +459,7 @@ namespace ProjectFrontier.Farm
                 ? data.selectedSeedId
                 : ItemCatalog.SeedMoonmint;
             Toolbar.LoadSaved(data.selectedToolSlot);
+            GearSaveRules.Normalize(data.gear, data.equippedWeaponId, data.equippedArmorId, WeaponTier, ArmorTier, _gear);
 
             if (data.items != null)
             {
