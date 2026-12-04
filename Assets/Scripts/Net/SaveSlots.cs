@@ -30,7 +30,7 @@ namespace ProjectFrontier.Net
         public static int SaveBlockedSlot;
         public static bool IsSaveBlocked(int slot) => SaveBlockedSlot != 0 && SaveBlockedSlot == Clamp(slot);
 
-        /// <summary>Local-only slot for signed-out play (#191): no Cloud Save key, never cloud-written, not shown in the slot list.</summary>
+        /// <summary>Local-only slot for signed-out play (#191): never cloud-written, not shown in the slot list. CloudKey still returns "_slot4"; the write guard is FrontierLiveManager.CloudWritesAllowedFor -> LocalPlayRules.CloudWritesAllowed (!IsLocalOnly), used as the CloudSyncGate writesAllowed predicate by the Farm/Guild/Social managers.</summary>
         public const int LocalSlot = Count + 1;
         public static bool IsLocalOnly(int slot) => slot >= LocalSlot;
 
