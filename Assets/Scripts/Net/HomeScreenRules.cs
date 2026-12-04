@@ -25,6 +25,10 @@ namespace ProjectFrontier.Net
         public const float PlayAnchorY = 0.37f, SettingsAnchorY = 0.225f, QuitAnchorY = 0.08f, StatusAnchorY = 0.469f;
         public const float PlayHeight = 84f, SecondaryHeight = 84f, StatusHeight = 24f, BannerHeight = 150f, ReferenceHeight = 640f;
 
+        /// <summary>Status chip frame and the symmetric inner padding that keeps the text vertically centred with visible space at the frame edges (#210).</summary>
+        public const float StatusWidth = 560f, StatusPadX = UiKitMetrics.Pad, StatusPadY = 4f;
+        public static float StatusInnerHeight => StatusHeight - StatusPadY * 2f;
+
         /// <summary>Logo plank (#208): top centre of the safe area, above the status chip. Text placeholder until the logo art slot (menu_logo) is filled.</summary>
         public const float BannerAnchorY = 0.78f, BannerWidth = 700f;
 
