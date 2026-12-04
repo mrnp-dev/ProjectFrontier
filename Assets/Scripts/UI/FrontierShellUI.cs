@@ -1,4 +1,5 @@
 using System.Collections;
+using ProjectFrontier.Net;
 using ProjectFrontier.Settings;
 using ProjectFrontier.TouchInput;
 using TMPro;
@@ -567,7 +568,12 @@ namespace ProjectFrontier
             bool deferEndReveal = isEndState && !instant && endScreenRevealDelay > 0.01f;
 
             if (state != RunState.Ready) _homeSettingsOpen = false;
-            if (titleRoot != null) titleRoot.SetActive(state == RunState.Ready);
+            if (titleRoot != null)
+            {
+                titleRoot.SetActive(state == RunState.Ready);
+                // Menu stage (#208): the sky backdrop is up exactly while the title flow is (Home, slots, creation, Home settings); it also blanks the world camera.
+                MenuStage.EnsureFor(titleRoot.transform.parent, MenuStageRules.StageVisible(state == RunState.Ready));
+            }
             if (hudRoot != null) hudRoot.SetActive(state == RunState.Running);
             if (pauseRoot != null) pauseRoot.SetActive(state == RunState.Paused);
             if (endRoot != null) endRoot.SetActive(isEndState && !deferEndReveal);

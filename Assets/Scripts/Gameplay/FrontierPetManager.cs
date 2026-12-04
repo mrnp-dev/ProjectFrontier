@@ -131,6 +131,7 @@ namespace ProjectFrontier
 
         private void Update()
         {
+            if (FrontierGameLoop.AtMenuStage) return;   // menu stage (#208)
             if (_farm == null) { _farm = FrontierFarmManager.Instance; if (_farm == null) return; }
             PetState pet = _farm.Pet;
             if (pet == null || !pet.HasPet) { SetPetActive(false); ShowSpots(false); return; }
@@ -390,6 +391,7 @@ namespace ProjectFrontier
 
         private void Update()
         {
+            if (FrontierGameLoop.AtMenuStage) return;   // menu stage (#208)
             if (!_onScreen || _bodyT == null) return;
             _t += Time.deltaTime;
             float y = 0.3f, x = 0f;

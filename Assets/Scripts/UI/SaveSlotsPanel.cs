@@ -47,7 +47,7 @@ public sealed class SaveSlotsPanel : MonoBehaviour
         go.transform.SetParent(parent, false);
         var rt = (RectTransform)go.transform;
         rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.offsetMin = rt.offsetMax = Vector2.zero;
-        go.GetComponent<Image>().color = new Color(0.04f, 0.05f, 0.09f, 1f);
+        go.GetComponent<Image>().color = FrontierPalette.WithAlpha(FrontierPalette.InkDark, MenuStageRules.PanelScrimAlpha);   // translucent: the menu stage backdrop shows through (#208)
         UiKit.Prewarm();
         var p = go.AddComponent<SaveSlotsPanel>();
         p._loadedSlot = loadedSlot; p._onStartLoaded = startLoaded;

@@ -53,6 +53,7 @@ namespace ProjectFrontier
 
         private void Update()
         {
+            if (FrontierGameLoop.AtMenuStage) return;   // menu stage (#208)
             float dt = Time.deltaTime;
             if (dt <= 0f) return;
             _phase += dt * (Engaged ? 5.5f : 1.6f);

@@ -22,6 +22,8 @@ namespace ProjectFrontier
     {
         public static FrontierGameLoop Instance { get; private set; }
 
+        /// <summary>True while the menu stage (#208) is up: Home, slots, creation, Home settings. World scripts skip their per-frame work then (their world is not drawn either). False with no loop, so isolated components and tests keep updating.</summary>
+        public static bool AtMenuStage { get { var l = Instance; return l != null && l.State == RunState.Ready; } }
         [Header("Tunable Loop Parameters")]
         [SerializeField] private int goalLanterns = 5;
         [SerializeField] private float runDurationSeconds = 90f;

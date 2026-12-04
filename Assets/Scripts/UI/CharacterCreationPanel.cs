@@ -46,7 +46,7 @@ public sealed class CharacterCreationPanel : MonoBehaviour
         var rt = (RectTransform)go.transform;
         rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.offsetMin = rt.offsetMax = Vector2.zero;
         var scrim = go.GetComponent<Image>();
-        scrim.color = FrontierPalette.InkDark;
+        scrim.color = FrontierPalette.WithAlpha(FrontierPalette.InkDark, MenuStageRules.PanelScrimAlpha);   // translucent: the menu stage backdrop shows through (#208)
         scrim.raycastTarget = true;
         UiKit.Prewarm();
         var p = go.AddComponent<CharacterCreationPanel>();
@@ -76,6 +76,7 @@ public sealed class CharacterCreationPanel : MonoBehaviour
         cardGo.transform.SetParent(safe, false);
         Place((RectTransform)cardGo.transform, Vector2.zero, new Vector2(CharacterCreationRules.CardWidth, CharacterCreationRules.CardHeight));
         UiKit.StylePanel(cardGo.GetComponent<Image>(), dark: false);
+        MenuArt.ApplyPanelFrame(cardGo.GetComponent<Image>());   // swappable art slot (#208)
         Transform card = cardGo.transform;
 
         Text("Title", new Vector2(0f, CharacterCreationRules.TitleY), new Vector2(CharacterCreationRules.InnerWidth, CharacterCreationRules.TitleHeight),

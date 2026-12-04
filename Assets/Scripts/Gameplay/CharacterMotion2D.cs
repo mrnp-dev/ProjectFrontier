@@ -99,6 +99,7 @@ namespace ProjectFrontier
 
         private void Update()
         {
+            if (FrontierGameLoop.AtMenuStage) return;   // menu stage (#208): the world is hidden and asleep
             float dt = Time.deltaTime;
             if (dt <= 0f) return;
 
