@@ -24,6 +24,8 @@ public sealed class HomeScreenHud : MonoBehaviour
     private MapSelectPanel _map;
     private double _lastBack = -1, _hintUntil = -1;
     private float _nextPoll;
+    private RectTransform _content;      // Home buttons/texts; hidden whenever another page is shown (#194)
+    private MenuPage _page = (MenuPage)(-1);
 
     public static HomeScreenHud Create(FrontierShellUI shell)
     {
@@ -39,26 +41,41 @@ public sealed class HomeScreenHud : MonoBehaviour
     private void Build(FrontierShellUI shell)
     {
         _shell = shell;
+        var cgo = new GameObject("HomeContent", typeof(RectTransform), typeof(ProjectFrontier.TouchInput.SafeAreaFitter));
+        cgo.transform.SetParent(transform, false);
+        _content = (RectTransform)cgo.transform;
+        _content.anchorMin = Vector2.zero; _content.anchorMax = Vector2.one; _content.offsetMin = _content.offsetMax = Vector2.zero;
         if (shell.titleStartButton != null) shell.titleStartButton.gameObject.SetActive(false); // replaced by PLAY below
+        UiKit.Prewarm();
         Sprite solid = PixelArtFactory.GetSolidUiSprite();
 
-        _play = MakeButton("PlayButton", solid, new Vector2(0.5f, 0.34f), new Vector2(360f, 72f), 30f, new Color(0.30f, 0.62f, 0.55f, 0.95f), out _playLabel);
+        _play = MakeButton("PlayButton", solid, new Vector2(0.5f, HomeScreenRules.PlayAnchorY), new Vector2(380f, HomeScreenRules.PlayHeight), 34f, Color.white, out _playLabel);
+        UiKit.StyleButton(_play, UiButtonStyle.Primary);
         _play.onClick.AddListener(OnPlay);
         _slots = SaveSlotsPanel.Create(transform, SaveSlots.Active, ShowMap);
         _map = MapSelectPanel.Create(transform, OnAreaPicked, OnMapBack);
         _autoStart = SaveSlots.AutoStartAfterReload; SaveSlots.AutoStartAfterReload = false;
-        Button settings = MakeButton("SettingsButton", solid, new Vector2(0.5f, 0.22f), new Vector2(360f, 60f), 22f, new Color(0.16f, 0.18f, 0.26f, 0.9f), out var sl);
+        Button settings = MakeButton("SettingsButton", solid, new Vector2(0.5f, HomeScreenRules.SettingsAnchorY), new Vector2(380f, HomeScreenRules.SecondaryHeight), 26f, Color.white, out var sl);
+        UiKit.StyleButton(settings, UiButtonStyle.Secondary);
         sl.text = "SETTINGS";
         settings.onClick.AddListener(() => { SynthAudioManager.Instance?.PlayUiClick(); _shell.OpenSettingsFromHome(); });
-        Button quit = MakeButton("QuitButton", solid, new Vector2(0.5f, 0.12f), new Vector2(360f, 60f), 22f, new Color(0.16f, 0.18f, 0.26f, 0.9f), out var ql);
+        Button quit = MakeButton("QuitButton", solid, new Vector2(0.5f, HomeScreenRules.QuitAnchorY), new Vector2(380f, HomeScreenRules.SecondaryHeight), 26f, Color.white, out var ql);
+        UiKit.StyleButton(quit, UiButtonStyle.Secondary);
         ql.text = "QUIT";
         quit.onClick.AddListener(DoQuit);
-        _signIn = MakeButton("SignInButton", solid, new Vector2(0.5f, 0.32f), new Vector2(360f, 60f), 22f, new Color(0.2f, 0.34f, 0.3f, 0.95f), out TextMeshProUGUI sil);
+        _signIn = MakeButton("SignInButton", solid, new Vector2(1f, 1f), new Vector2(HomeScreenRules.SignInWidth, HomeScreenRules.SignInHeight), 22f, Color.white, out TextMeshProUGUI sil);
+        UiKit.StyleButton(_signIn, UiButtonStyle.Secondary);
+        var sr = (RectTransform)_signIn.transform;
+        sr.pivot = new Vector2(1f, 1f); sr.anchoredPosition = new Vector2(-HomeScreenRules.SignInMargin, -HomeScreenRules.SignInMargin);   // top-right corner of the safe area
         sil.text = LocalPlayRules.SignInLabel;
         _signIn.onClick.AddListener(OnSignIn);
         _signIn.gameObject.SetActive(false);   // shown only while signed out (#191)
 
-        _status = MakeText("StatusText", new Vector2(0.5f, 0.44f), new Vector2(760f, 34f), 20f, TextAlignmentOptions.Center);
+        var chip = new GameObject("StatusChip", typeof(RectTransform), typeof(Image));
+        chip.transform.SetParent(_content, false);
+        var cr = (RectTransform)chip.transform; cr.anchorMin = cr.anchorMax = new Vector2(0.5f, HomeScreenRules.StatusAnchorY); cr.pivot = new Vector2(0.5f, 0.5f); cr.anchoredPosition = Vector2.zero; cr.sizeDelta = new Vector2(560f, HomeScreenRules.StatusHeight);
+        var ci = chip.GetComponent<Image>(); UiKit.StylePanel(ci, dark: true); ci.raycastTarget = false;
+        _status = MakeText("StatusText", new Vector2(0.5f, HomeScreenRules.StatusAnchorY), new Vector2(540f, 30f), 22f, TextAlignmentOptions.Center);
         _hint = MakeText("QuitHint", new Vector2(0.5f, 0.04f), new Vector2(520f, 30f), 18f, TextAlignmentOptions.Center);
         _hint.text = HomeScreenRules.QuitHint;
         _hint.gameObject.SetActive(false);
@@ -70,6 +87,42 @@ public sealed class HomeScreenHud : MonoBehaviour
 
     private void OnEnable() { if (_shell != null) Refresh(force: true); }
 
+    private void LateUpdate() => ApplyPage();
+
+    private void OnDisable()
+    {
+        // The title is hidden when a run starts: restore the Home page visuals so the next title shows them.
+        if (_page == (MenuPage)(-1) || _shell == null || _shell.titleRoot == null) return;
+        _page = MenuPage.Home;
+        if (_content != null) _content.gameObject.SetActive(true);
+        Transform title = _shell.titleRoot.transform;
+        for (int i = 0; i < title.childCount; i++)
+        {
+            Transform c = title.GetChild(i);
+            if (c != transform && c.GetComponent<Button>() == null) c.gameObject.SetActive(true);
+        }
+        _page = (MenuPage)(-1);
+    }
+
+    /// <summary>One page at a time: derive it from what is open (pure MenuPages.Resolve) and hide Home content and the title art when another page is up. Writes only on change.</summary>
+    private void ApplyPage()
+    {
+        MenuPage p = MenuPages.Resolve(false, _shell != null && _shell.HomeSettingsOpen,
+            _slots != null && _slots.CreationOpen, _map != null && _map.IsOpen, _slots != null && _slots.IsOpen);
+        if (p == _page) return;
+        _page = p;
+        bool home = MenuPages.HomeContentVisible(p);
+        if (_content != null) _content.gameObject.SetActive(home);
+        Transform title = _shell.titleRoot.transform;
+        for (int i = 0; i < title.childCount; i++)
+        {
+            Transform c = title.GetChild(i);
+            if (c == transform) continue;
+            if (c.GetComponent<Button>() != null) continue;   // the replaced start button stays off
+            c.gameObject.SetActive(home);                       // scrim/banner art belong to the Home page only
+        }
+    }
+
     private void Update()
     {
         if (Time.unscaledTime >= _nextPoll) { _nextPoll = Time.unscaledTime + 0.5f; Refresh(force: false); }
@@ -80,6 +133,7 @@ public sealed class HomeScreenHud : MonoBehaviour
 
     private void OnBack()
     {
+        // BACK goes one step (MenuPages.Back): creation -> slots, map -> slots, slots -> home. Panels implement their own step.
         if (_map != null && _map.Back()) return;
         if (_slots != null && _slots.Back()) { _shownProgress = -1; Refresh(force: true); return; }
         if (_shell.CloseHomeSettings()) return;
@@ -181,7 +235,7 @@ public sealed class HomeScreenHud : MonoBehaviour
     private Button MakeButton(string name, Sprite solid, Vector2 anchor, Vector2 size, float font, Color color, out TextMeshProUGUI label)
     {
         var go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button));
-        go.transform.SetParent(transform, false);
+        go.transform.SetParent(_content, false);
         var img = go.GetComponent<Image>(); img.sprite = solid; img.color = color;
         var rt = (RectTransform)go.transform;
         rt.anchorMin = rt.anchorMax = anchor; rt.pivot = new Vector2(0.5f, 0.5f); rt.anchoredPosition = Vector2.zero; rt.sizeDelta = size;
@@ -194,9 +248,10 @@ public sealed class HomeScreenHud : MonoBehaviour
     private TextMeshProUGUI MakeText(string name, Vector2 anchor, Vector2 size, float font, TextAlignmentOptions align, Transform parent = null)
     {
         var go = new GameObject(name, typeof(RectTransform));
-        go.transform.SetParent(parent != null ? parent : transform, false);
+        go.transform.SetParent(parent != null ? parent : _content, false);
         var t = go.AddComponent<TextMeshProUGUI>();
         t.fontSize = font; t.alignment = align; t.color = Color.white; t.raycastTarget = false;
+        UiKit.ApplyFont(t);
         var rt = t.rectTransform; rt.anchorMin = rt.anchorMax = anchor; rt.pivot = new Vector2(0.5f, 0.5f); rt.anchoredPosition = Vector2.zero; rt.sizeDelta = size;
         return t;
     }

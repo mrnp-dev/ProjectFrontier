@@ -48,5 +48,33 @@ namespace ProjectFrontier.Tests
             Assert.AreEqual("Playing offline", HomeScreenRules.Status(ConnectionState.Online, StartupBlockReason.None, true));
             Assert.AreEqual(HomeScreenRules.StatusOnline, HomeScreenRules.Status(ConnectionState.Online, StartupBlockReason.None, false));
         }
+
+        [Test] public void PauseAccount_SignedOutShowsOfflineAndDisablesLink()
+        {
+            Assert.AreEqual(LocalPlayRules.AccountOfflineLabel, LocalPlayRules.AccountStatus(false, true));
+            Assert.AreEqual(LocalPlayRules.AccountOfflineLabel, LocalPlayRules.AccountStatus(true, true));
+            Assert.AreEqual("Guest", LocalPlayRules.AccountStatus(false, false));
+            Assert.AreEqual("Signed in with Play Games", LocalPlayRules.AccountStatus(true, false));
+            Assert.IsTrue(LocalPlayRules.LinkEnabled(false, false, false));
+            Assert.IsFalse(LocalPlayRules.LinkEnabled(false, false, true));
+            Assert.IsFalse(LocalPlayRules.LinkEnabled(true, false, false));
+            Assert.IsFalse(LocalPlayRules.LinkEnabled(false, true, false));
+        }
+
+        [Test] public void PauseAccount_SignOutOnlyOfferedWhileSignedIn()
+        {
+            Assert.IsTrue(LocalPlayRules.ShowSignOut(false));
+            Assert.IsFalse(LocalPlayRules.ShowSignOut(true));
+        }
+
+        [Test] public void SignOutPath_ActiveSlotBecomesLocalSlotAndSignedSlotIsRemembered()
+        {
+            // Mirrors FrontierShellUI.OnSignOutPressed: remember the signed slot, then switch to slot 4 before the reload.
+            int remembered = LocalPlayRules.RememberSignedSlot(2, 1);
+            Assert.AreEqual(2, remembered);
+            Assert.AreEqual(SaveSlots.LocalSlot, LocalPlayRules.SlotFor(true, remembered));
+            Assert.AreEqual(2, LocalPlayRules.SlotFor(false, remembered));   // SIGN IN round trip lands on the same slot
+            Assert.AreEqual(2, LocalPlayRules.RememberSignedSlot(SaveSlots.LocalSlot, 2));   // signing out twice keeps it
+        }
     }
 }

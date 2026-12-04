@@ -164,10 +164,13 @@ namespace ProjectFrontier
             Inventory.Changed += HandleInventoryChanged;
             Pet.Changed += HandlePetChanged;
             Energy.BecameTired += HandleBecameTired;
-            EnergyHud.Create(transform, Energy);
-            StatusHud.Create(transform);
-            IntroHintsHud.Create(transform, SaveSlots.Active);
-            ToolbarHud.Create(transform, Inventory.Toolbar);
+            var hudGo = new GameObject("FarmHud", typeof(RectTransform), typeof(RunHudGate));
+            hudGo.transform.SetParent(transform, false);
+            var hudRt = (RectTransform)hudGo.transform;
+            hudRt.anchorMin = Vector2.zero; hudRt.anchorMax = Vector2.one; hudRt.offsetMin = hudRt.offsetMax = Vector2.zero;
+            StatusHud.Create(hudRt, Energy);
+            IntroHintsHud.Create(hudRt, SaveSlots.Active);
+            ToolbarHud.Create(hudRt, Inventory.Toolbar);
             Pet.CatchUpDays(CurrentDay);
 
             BindOrCreatePlotVisuals();
