@@ -923,7 +923,7 @@ namespace ProjectFrontier
                 () => BuildSnapshot(_localSavedAt),
                 data => data.savedAtUnixMs,
                 AdoptCloud,
-                LiveOpsAllowsWrites,
+                () => LiveOpsAllowsWrites() && FrontierLiveManager.CloudWritesAllowedFor(_slot),
                 () => Time.realtimeSinceStartup,
                 startupLocalSavedAt,
                 cloudSaveIntervalSeconds,

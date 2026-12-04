@@ -115,9 +115,10 @@ public sealed class AccountSection : MonoBehaviour
     private void Refresh(string message)
     {
         bool linked = PlayGamesLinker.Get().IsLinked;
-        _status.text = message ?? AccountLinkRules.AccountLabel(linked);
+        bool signedOut = PlayerAuthentication.SignedOutByUser;   // #191: signed-out local play
+        _status.text = message ?? LocalPlayRules.AccountStatus(linked, signedOut);
         _linkLabel.text = AccountLinkRules.ButtonLabel(linked);
-        _link.interactable = !linked && !_busy;
+        _link.interactable = LocalPlayRules.LinkEnabled(linked, _busy, signedOut);
     }
 
     private async void OnLink()

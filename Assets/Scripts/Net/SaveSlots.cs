@@ -16,6 +16,9 @@ namespace ProjectFrontier.Net
 
         /// <summary>Slot the managers load on the next scene load (1-based).</summary>
         public static int Active = 1;
+
+        /// <summary>Signed-in slot to return to after a signed-out session (#191).</summary>
+        public static int RememberedSignedSlot = 1;
         /// <summary>Set by the slot screen before a reload so Home starts the run as soon as the gate passes.</summary>
         public static bool AutoStartAfterReload;
 
@@ -27,7 +30,11 @@ namespace ProjectFrontier.Net
         public static int SaveBlockedSlot;
         public static bool IsSaveBlocked(int slot) => SaveBlockedSlot != 0 && SaveBlockedSlot == Clamp(slot);
 
-        public static int Clamp(int slot) => slot < 1 ? 1 : (slot > Count ? Count : slot);
+        /// <summary>Local-only slot for signed-out play (#191): never cloud-written, not shown in the slot list. CloudKey still returns "_slot4"; the write guard is FrontierLiveManager.CloudWritesAllowedFor -> LocalPlayRules.CloudWritesAllowed (!IsLocalOnly), used as the CloudSyncGate writesAllowed predicate by the Farm/Guild/Social managers.</summary>
+        public const int LocalSlot = Count + 1;
+        public static bool IsLocalOnly(int slot) => slot >= LocalSlot;
+
+        public static int Clamp(int slot) => slot < 1 ? 1 : (slot > LocalSlot ? LocalSlot : slot);
 
         /// <summary>"frontier_farm.json" -> slot 1 unchanged, slot 2 "frontier_farm_slot2.json".</summary>
         public static string LocalFile(string baseFile, int slot)

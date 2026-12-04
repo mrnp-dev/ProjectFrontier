@@ -47,6 +47,13 @@ namespace ProjectFrontier.Net.Tests
             Assert.GreaterOrEqual(bannerBottom - chipTop, UiKitMetrics.Gap * 0.5f);
         }
 
+        [Test] public void SignInButtonIsTouchSizedAndClearsBannerAndChip()
+        {
+            Assert.GreaterOrEqual(HomeScreenRules.SignInHeight, UiKitMetrics.MinTouch);
+            Assert.GreaterOrEqual(HomeScreenRules.SignInGapAboveBanner(), UiKitMetrics.Gap);   // corner button sits above the banner (and so above the chip and stack)
+            Assert.GreaterOrEqual(HomeScreenRules.SignInMargin, UiKitMetrics.Pad);
+        }
+
         [Test] public void NarrowWidthDoesNotFit() => Assert.IsFalse(UiKitMetrics.HotbarFits(600f, 9));
         [Test] public void SlotSizeIsCapped() => Assert.AreEqual(UiKitMetrics.MaxHotbarSlot, UiKitMetrics.HotbarSlotSize(5000f, 4));
         [Test] public void DegenerateInputsGiveZero()

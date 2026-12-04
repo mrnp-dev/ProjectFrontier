@@ -247,7 +247,8 @@ namespace ProjectFrontier.Net
         /// </summary>
         public static StartupBlockReason EvaluateStartup(bool internetReachable, bool signedIn, bool aiConfigured, bool aiReachable, bool signedOutByUser = false)
         {
-            if (signedOutByUser) return StartupBlockReason.SignedOut;
+            // #191: signing out keeps the stored login and local play is allowed offline, so it no longer blocks the gate.
+            if (signedOutByUser) return StartupBlockReason.None;
             if (!internetReachable) return StartupBlockReason.NoInternet;
             if (!signedIn) return StartupBlockReason.SignInFailed;
             if (aiConfigured && !aiReachable) return StartupBlockReason.AiUnreachable;

@@ -396,7 +396,10 @@ namespace ProjectFrontier
             {
                 case PauseTab.Resume: RefreshGuildSummary(); break;
                 case PauseTab.Settings: RefreshPerfLabel(); break;
-                case PauseTab.Account: if (Account != null) Account.OnShown(); break;
+                case PauseTab.Account:
+                    if (Account != null) Account.OnShown();
+                    if (SignOutButton != null) SignOutButton.gameObject.SetActive(LocalPlayRules.ShowSignOut(PlayerAuthentication.SignedOutByUser));   // #191
+                    break;
             }
         }
 

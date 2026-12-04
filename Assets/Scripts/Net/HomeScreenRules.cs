@@ -25,6 +25,17 @@ namespace ProjectFrontier.Net
         public const float PlayAnchorY = 0.37f, SettingsAnchorY = 0.225f, QuitAnchorY = 0.08f, StatusAnchorY = 0.469f;
         public const float PlayHeight = 84f, SecondaryHeight = 84f, StatusHeight = 24f, BannerAnchorY = 0.62f, BannerHeight = 150f, ReferenceHeight = 640f;
 
+        /// <summary>SIGN IN (#191, shown only while signed out): a corner button anchored to the top-right of the safe area, clear of the banner, status chip and button stack. Canvas units.</summary>
+        public const float SignInWidth = 240f, SignInHeight = 84f, SignInMargin = 16f;
+
+        /// <summary>Distance in canvas units between the SIGN IN button's bottom edge and the banner's top edge (both measured from the bottom of a ReferenceHeight canvas).</summary>
+        public static float SignInGapAboveBanner()
+        {
+            float signInBottom = ReferenceHeight - SignInMargin - SignInHeight;
+            float bannerTop = BannerAnchorY * ReferenceHeight + BannerHeight * 0.5f;
+            return signInBottom - bannerTop;
+        }
+
         /// <summary>Gap in canvas units between two stacked buttons given their centre anchors and heights.</summary>
         public static float StackGap(float upperAnchor, float upperHeight, float lowerAnchor, float lowerHeight)
             => (upperAnchor - lowerAnchor) * ReferenceHeight - (upperHeight + lowerHeight) * 0.5f;
@@ -32,6 +43,9 @@ namespace ProjectFrontier.Net
         public static bool CanPlay(ConnectionState state) => state == ConnectionState.Online || state == ConnectionState.Degraded;
 
         public static string PlayLabel(bool hasProgress) => hasProgress ? "CONTINUE" : "PLAY";
+
+        public static string Status(ConnectionState state, StartupBlockReason reason, bool localPlay)
+            => localPlay ? LocalPlayRules.StatusOffline : Status(state, reason);
 
         public static string Status(ConnectionState state, StartupBlockReason reason)
         {

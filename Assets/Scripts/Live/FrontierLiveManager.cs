@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using Unity.Services.Authentication;
 using Unity.Services.Core;
 using Unity.Services.Leaderboards;
+using ProjectFrontier.Net;
 using UnityEngine;
 
 namespace ProjectFrontier
@@ -191,6 +192,10 @@ namespace ProjectFrontier
                 LastRankLabel = "Rank: unavailable";
             }
         }
+
+        /// <summary>Cloud Save gate for one slot (#191): never for the local-only slot or while signed out.</summary>
+        public static bool CloudWritesAllowedFor(int slot) =>
+            LocalPlayRules.CloudWritesAllowed(slot, IsSignedInNow(), PlayerAuthentication.SignedOutByUser, false);
 
         public static bool IsSignedInNow()
         {
