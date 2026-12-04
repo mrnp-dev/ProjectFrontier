@@ -47,6 +47,15 @@ namespace ProjectFrontier.Net.Tests
             Assert.GreaterOrEqual(bannerBottom - chipTop, UiKitMetrics.Gap * 0.5f);
         }
 
+        [Test] public void HomeStatusChipTextHasSymmetricVerticalAndHorizontalPadding()
+        {
+            Assert.Greater(HomeScreenRules.StatusPadX, 0f);
+            Assert.Greater(HomeScreenRules.StatusPadY, 0f);
+            Assert.Greater(HomeScreenRules.StatusInnerHeight, 0f);
+            Assert.AreEqual(HomeScreenRules.StatusHeight - HomeScreenRules.StatusPadY * 2f, HomeScreenRules.StatusInnerHeight);
+            Assert.Greater(HomeScreenRules.StatusWidth - HomeScreenRules.StatusPadX * 2f, 0f);
+        }
+
         [Test] public void SignInButtonIsTouchSizedAndClearsBannerAndChip()
         {
             Assert.GreaterOrEqual(HomeScreenRules.SignInHeight, UiKitMetrics.MinTouch);

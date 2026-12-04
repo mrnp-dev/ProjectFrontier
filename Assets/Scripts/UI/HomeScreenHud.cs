@@ -78,9 +78,11 @@ public sealed class HomeScreenHud : MonoBehaviour
 
         var chip = new GameObject("StatusChip", typeof(RectTransform), typeof(Image));
         chip.transform.SetParent(_content, false);
-        var cr = (RectTransform)chip.transform; cr.anchorMin = cr.anchorMax = new Vector2(0.5f, HomeScreenRules.StatusAnchorY); cr.pivot = new Vector2(0.5f, 0.5f); cr.anchoredPosition = Vector2.zero; cr.sizeDelta = new Vector2(560f, HomeScreenRules.StatusHeight);
+        var cr = (RectTransform)chip.transform; cr.anchorMin = cr.anchorMax = new Vector2(0.5f, HomeScreenRules.StatusAnchorY); cr.pivot = new Vector2(0.5f, 0.5f); cr.anchoredPosition = Vector2.zero; cr.sizeDelta = new Vector2(HomeScreenRules.StatusWidth, HomeScreenRules.StatusHeight);
         var ci = chip.GetComponent<Image>(); UiKit.StylePanel(ci, dark: true); ci.raycastTarget = false;
-        _status = MakeText("StatusText", new Vector2(0.5f, HomeScreenRules.StatusAnchorY), new Vector2(540f, 30f), 22f, TextAlignmentOptions.Center);
+        _status = MakeText("StatusText", Vector2.zero, Vector2.zero, 16f, TextAlignmentOptions.Center, chip.transform);
+        var str = _status.rectTransform; str.anchorMin = Vector2.zero; str.anchorMax = Vector2.one; str.offsetMin = new Vector2(HomeScreenRules.StatusPadX, HomeScreenRules.StatusPadY); str.offsetMax = new Vector2(-HomeScreenRules.StatusPadX, -HomeScreenRules.StatusPadY);
+        _status.enableAutoSizing = true; _status.fontSizeMin = 11f; _status.fontSizeMax = 16f;
         _notice = new GameObject("NoticeChip", typeof(RectTransform), typeof(Image));   // sign-in failure + "press back again": its own slot, clear of QUIT/PLAY/SIGN IN/status (#207)
         _notice.transform.SetParent(_content, false);
         var nr = (RectTransform)_notice.transform; nr.anchorMin = nr.anchorMax = new Vector2(0.5f, HomeScreenRules.NoticeAnchorY); nr.pivot = new Vector2(0.5f, 0.5f);
