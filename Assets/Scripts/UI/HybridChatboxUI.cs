@@ -1,6 +1,7 @@
 using System;
 using System.Threading.Tasks;
 using ProjectFrontier.Llm;
+using ProjectFrontier.Net;
 using ProjectFrontier.Social;
 using TMPro;
 using UnityEngine;
@@ -70,8 +71,32 @@ namespace ProjectFrontier
         private float _waitingStartedAt;
         private float _portraitPulseTimer;
         private float _deltaToastTimer;
-        private Color _deltaToastBaseColor = FrontierPalette.HearthGold;
+        // Text sits on the cream kit panel (#211): dark ink for the reply, timber for the waiting line, readable gain/loss toasts.
+        private static readonly Color BodyInk = FrontierPalette.InkDark;
+        private static readonly Color TypingInk = FrontierPalette.TimberDark;
+        private static readonly Color ToastGain = FrontierPalette.MeadowMoss;
+        private static readonly Color ToastLoss = FrontierPalette.DuskAlert;
+        private static readonly Color StatusInk = FrontierPalette.ForgeSoot;
+        private Color _deltaToastBaseColor = ToastGain;
         private bool _wired;
+
+        // Kit layout state (#211). Layout is recomputed only when one of these inputs changes, never per frame.
+        private bool _kitBuilt;
+        private ChatboxHelpers.ChatboxLayoutMode _mode = ChatboxHelpers.ChatboxLayoutMode.Full;
+        private float _boxWidth;
+        private float _lastCanvasW, _lastCanvasH, _lastKbCanvas;
+        private bool _lastKbVisible;
+        private Rect _lastSafeArea;
+        private bool _shopWanted;
+        private int _typingDots;
+        private Image _panelImage;
+        private Image _namePlate;
+        private Image _standingBg;
+        private Image _portraitBackdrop;
+        private Image _portraitArt;
+        private TextMeshProUGUI _portraitInitial;
+        private Color _moodColor = FrontierPalette.ForgeSoot;
+        private static readonly System.Collections.Generic.Dictionary<string, Sprite> PortraitCache = new System.Collections.Generic.Dictionary<string, Sprite>();
 
         private void Awake()
         {
@@ -116,6 +141,8 @@ namespace ProjectFrontier
                 messageInputField.onValueChanged.AddListener(_ => RefreshInputControls());
                 messageInputField.onSubmit.AddListener(HandleInputSubmitted);
             }
+
+            BuildKit();
         }
 
         public void OpenForNpc(VillageNpc npc)
@@ -146,11 +173,10 @@ namespace ProjectFrontier
             {
                 bool isPip = string.Equals(npc.NpcId, "pip", StringComparison.OrdinalIgnoreCase);
                 bool isAldric = string.Equals(npc.NpcId, "aldric", StringComparison.OrdinalIgnoreCase);
-                shopButton.gameObject.SetActive(isPip || isAldric);
+                _shopWanted = isPip || isAldric;
+                shopButton.gameObject.SetActive(_shopWanted);
                 if (isPip || isAldric)
                 {
-                    if (shopButton.targetGraphic != null)
-                        shopButton.targetGraphic.color = isAldric ? FrontierPalette.GuildNavy : FrontierPalette.HerbOlive;
                     TextMeshProUGUI lbl = shopButtonLabel != null ? shopButtonLabel : shopButton.GetComponentInChildren<TextMeshProUGUI>();
                     if (lbl != null) lbl.text = isAldric ? "GUILD" : "SHOP";
                 }
@@ -164,7 +190,7 @@ namespace ProjectFrontier
             if (dialogueBodyText != null)
             {
                 dialogueBodyText.text = BuildGreeting(npc);
-                dialogueBodyText.color = FrontierPalette.CreamParchment;
+                dialogueBodyText.color = BodyInk;
             }
             UpdateStatusHint(usedFallback: false);
             ShowHeardRumorToast(npc);
@@ -184,6 +210,7 @@ namespace ProjectFrontier
                 inputPlaceholderText.text = $"Say something to {npc.DisplayName}...";
             }
             RefreshInputControls();
+            RefreshKitLayout(true);
             SnapPanelToRestingPosition();
         }
 
@@ -245,7 +272,7 @@ namespace ProjectFrontier
             if (dialogueBodyText != null)
             {
                 dialogueBodyText.text = ChatboxHelpers.FormatTypingIndicator(npc.DisplayName, 0f);
-                dialogueBodyText.color = FrontierPalette.WithAlpha(FrontierPalette.HearthGold, 0.92f);
+                dialogueBodyText.color = TypingInk;
             }
 
             if (statusHintText != null)
@@ -283,7 +310,7 @@ namespace ProjectFrontier
                 if (dialogueBodyText != null)
                 {
                     dialogueBodyText.text = TurnResponseParser.SilentLine;
-                    dialogueBodyText.color = FrontierPalette.CreamParchment;
+                    dialogueBodyText.color = BodyInk;
                 }
                 SetChipsInteractable(true);
                 RefreshInputControls();
@@ -295,7 +322,7 @@ namespace ProjectFrontier
             if (dialogueBodyText != null)
             {
                 dialogueBodyText.text = result.Dialogue;
-                dialogueBodyText.color = FrontierPalette.CreamParchment;
+                dialogueBodyText.color = BodyInk;
             }
 
             ApplyMood(result.Mood);
@@ -319,9 +346,19 @@ namespace ProjectFrontier
             if (IsWaitingForReply && dialogueBodyText != null && _activeNpc != null)
             {
                 float elapsed = Time.unscaledTime - _waitingStartedAt;
-                dialogueBodyText.text = ChatboxHelpers.FormatTypingIndicator(_activeNpc.DisplayName, elapsed);
+                int dots = ChatboxHelpers.TypingDotCount(elapsed);
+                if (dots != _typingDots)
+                {
+                    _typingDots = dots;
+                    dialogueBodyText.text = ChatboxHelpers.FormatTypingIndicator(_activeNpc.DisplayName, elapsed);
+                }
+            }
+            else
+            {
+                _typingDots = 0;
             }
 
+            RefreshKitLayout(force: false);
             UpdatePortraitPulse();
             UpdateDeltaToastFade();
             UpdateMobileKeyboardLift();
@@ -363,10 +400,9 @@ namespace ProjectFrontier
             if (_parentCanvas == null) _parentCanvas = GetComponentInParent<Canvas>();
             if (_canvasRect == null && _parentCanvas != null) _canvasRect = _parentCanvas.GetComponent<RectTransform>();
 
-            bool nativeKeyboardVisible = TouchScreenKeyboard.visible ||
-                (messageInputField != null && messageInputField.touchScreenKeyboard != null && messageInputField.touchScreenKeyboard.active);
-            bool keyboardVisible = nativeKeyboardVisible || simulatedKeyboardPixelHeight > 1f;
-            float kbPixels = simulatedKeyboardPixelHeight > 1f ? simulatedKeyboardPixelHeight : TouchScreenKeyboard.area.height;
+            bool keyboardVisible;
+            float kbPixels;
+            ReadKeyboard(out keyboardVisible, out kbPixels);
 
             float canvasHeight = _canvasRect != null && _canvasRect.rect.height > 1f ? _canvasRect.rect.height : 720f;
             float scaleFactor = _parentCanvas != null && _parentCanvas.scaleFactor > 0.01f ? _parentCanvas.scaleFactor : 1f;
@@ -393,21 +429,318 @@ namespace ProjectFrontier
             panelRect.anchoredPosition = new Vector2(pos.x, restingBottomY);
         }
 
+        // ------------------------------------------------------------------------------------------------------------
+        // UiKit dialogue box (#211). The scene-built widgets keep their field references; at wiring time they are re-parented
+        // straight under the panel, re-skinned with UiKit and positioned by pure math in ChatboxHelpers (safe area, keyboard).
+        // Layout is recomputed only when canvas size, safe area, keyboard or chip/shop state changes, never per frame.
+        // ------------------------------------------------------------------------------------------------------------
+
+        private static readonly string[] RetiredContainers = { "ChatboxBacking", "HeaderRow", "ContentRow", "QuickReplyRow", "InputRow" };
+
+        private void BuildKit()
+        {
+            if (_kitBuilt || panelRect == null) return;
+            _kitBuilt = true;
+
+            panelRect.anchorMin = panelRect.anchorMax = new Vector2(0.5f, 0f);
+            panelRect.pivot = new Vector2(0.5f, 0f);
+            _panelImage = panelRect.GetComponent<Image>();
+            if (_panelImage != null) UiKit.StylePanel(_panelImage);
+
+            // Name plate sits behind the speaker text (created first so adopted widgets draw above it).
+            _namePlate = NewKitImage("NamePlate", panelRect);
+            UiKit.StylePanel(_namePlate, dark: true);
+
+            _standingBg = standingBadgeText != null ? standingBadgeText.transform.parent.GetComponent<Image>() : null;
+            if (_standingBg == moodBadgeBackground) _standingBg = null;
+            _portraitBackdrop = portraitBodyImage != null && portraitBodyImage.transform.parent != null
+                ? portraitBodyImage.transform.parent.GetComponent<Image>() : null;
+
+            Adopt(speakerNameText);
+            if (_standingBg != null) Adopt(_standingBg); else Adopt(standingBadgeText);
+            Adopt(moodBadgeBackground);
+            Adopt(deltaToastText);
+            Adopt(playerEchoText);
+            Adopt(dialogueBodyText);
+            Adopt(statusHintText);
+            Adopt(portraitRoot);
+            if (quickReplyButtons != null)
+                for (int i = 0; i < quickReplyButtons.Length; i++) Adopt(quickReplyButtons[i]);
+            Adopt(shopButton);
+            Adopt(messageInputField);
+            Adopt(sendButton);
+            Adopt(closeButton);
+
+            for (int i = 0; i < RetiredContainers.Length; i++)
+            {
+                Transform t = panelRect.Find(RetiredContainers[i]);
+                if (t != null) t.gameObject.SetActive(false);
+            }
+
+            // Portrait art slot (Resources/Portraits/<npcId>) and the initial shown when no art exists at all.
+            if (_portraitBackdrop != null)
+            {
+                _portraitArt = NewKitImage("PortraitArt", _portraitBackdrop.transform);
+                _portraitArt.preserveAspect = true;
+                _portraitArt.enabled = false;
+                Stretch(_portraitArt.rectTransform);
+
+                var go = new GameObject("PortraitInitial", typeof(RectTransform), typeof(TextMeshProUGUI));
+                go.transform.SetParent(_portraitBackdrop.transform, false);
+                _portraitInitial = go.GetComponent<TextMeshProUGUI>();
+                _portraitInitial.alignment = TextAlignmentOptions.Center;
+                _portraitInitial.color = FrontierPalette.CreamParchment;
+                _portraitInitial.raycastTarget = false;
+                UiKit.ApplyFont(_portraitInitial);
+                Stretch(_portraitInitial.rectTransform);
+                go.SetActive(false);
+            }
+
+            // Skin.
+            if (speakerNameText != null) UiKit.ApplyFont(speakerNameText);
+            if (standingBadgeText != null) UiKit.ApplyFont(standingBadgeText);
+            if (moodBadgeText != null) UiKit.ApplyFont(moodBadgeText);
+            if (deltaToastText != null) UiKit.ApplyFont(deltaToastText);
+            if (statusHintText != null) { UiKit.ApplyFont(statusHintText); statusHintText.color = StatusInk; }
+            if (playerEchoText != null) { UiKit.ApplyFont(playerEchoText); playerEchoText.color = TypingInk; }
+            if (dialogueBodyText != null)
+            {
+                UiKit.ApplyFont(dialogueBodyText);
+                dialogueBodyText.color = BodyInk;
+                dialogueBodyText.enableAutoSizing = true;
+                dialogueBodyText.fontSizeMin = 13f;
+                dialogueBodyText.fontSizeMax = 20f;
+                dialogueBodyText.overflowMode = TextOverflowModes.Ellipsis;
+            }
+            if (quickReplyButtons != null)
+                for (int i = 0; i < quickReplyButtons.Length; i++)
+                    if (quickReplyButtons[i] != null) UiKit.StyleButton(quickReplyButtons[i], UiButtonStyle.Secondary, false);
+            if (quickReplyLabels != null)
+                for (int i = 0; i < quickReplyLabels.Length; i++)
+                    if (quickReplyLabels[i] != null)
+                    {
+                        quickReplyLabels[i].enableAutoSizing = true;
+                        quickReplyLabels[i].fontSizeMin = 12f;
+                        quickReplyLabels[i].fontSizeMax = 17f;
+                    }
+            if (shopButton != null) UiKit.StyleButton(shopButton, UiButtonStyle.Primary, false);
+            if (sendButton != null) UiKit.StyleButton(sendButton, UiButtonStyle.Primary, false);
+            if (closeButton != null) UiKit.StyleButton(closeButton, UiButtonStyle.Danger, false);
+            if (messageInputField != null)
+            {
+                Image inputImg = messageInputField.GetComponent<Image>();
+                if (inputImg != null) UiKit.StyleSlot(inputImg, false);
+                if (messageInputField.textComponent != null) UiKit.ApplyFont(messageInputField.textComponent);
+                if (inputPlaceholderText != null) UiKit.ApplyFont(inputPlaceholderText);
+            }
+        }
+
+        private void Adopt(Component c)
+        {
+            if (c != null && c.transform.parent != panelRect) c.transform.SetParent(panelRect, false);
+        }
+
+        private static Image NewKitImage(string name, Transform parent)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(Image));
+            go.transform.SetParent(parent, false);
+            Image img = go.GetComponent<Image>();
+            img.raycastTarget = false;
+            return img;
+        }
+
+        private static void Stretch(RectTransform rt)
+        {
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+        }
+
+        /// <summary>Places a widget by its bottom-left corner inside the panel (box-local canvas units).</summary>
+        private static void Place(Component c, float x, float y, float w, float h, float pivotXY = 0f)
+        {
+            if (c == null) return;
+            var rt = c.transform as RectTransform;
+            if (rt == null) return;
+            rt.anchorMin = rt.anchorMax = Vector2.zero;
+            rt.pivot = new Vector2(pivotXY, pivotXY);
+            rt.sizeDelta = new Vector2(w, h);
+            rt.anchoredPosition = new Vector2(x + w * pivotXY, y + h * pivotXY);
+        }
+
+        private static void ShowIf(Component c, bool on)
+        {
+            if (c != null && c.gameObject.activeSelf != on) c.gameObject.SetActive(on);
+        }
+
+        private void ReadKeyboard(out bool visible, out float pixels)
+        {
+            bool native = TouchScreenKeyboard.visible ||
+                (messageInputField != null && messageInputField.touchScreenKeyboard != null && messageInputField.touchScreenKeyboard.active);
+            visible = native || simulatedKeyboardPixelHeight > 1f;
+            pixels = simulatedKeyboardPixelHeight > 1f ? simulatedKeyboardPixelHeight : TouchScreenKeyboard.area.height;
+        }
+
+        private void RefreshKitLayout(bool force)
+        {
+            if (!_kitBuilt || panelRect == null) return;
+            if (_parentCanvas == null) _parentCanvas = GetComponentInParent<Canvas>();
+            if (_canvasRect == null && _parentCanvas != null) _canvasRect = _parentCanvas.GetComponent<RectTransform>();
+
+            float cw = _canvasRect != null && _canvasRect.rect.width > 1f ? _canvasRect.rect.width : (float)UiKitMetrics.ReferenceWidth;
+            float ch = _canvasRect != null && _canvasRect.rect.height > 1f ? _canvasRect.rect.height : (float)UiKitMetrics.ReferenceHeight;
+            float scale = _parentCanvas != null && _parentCanvas.scaleFactor > 0.01f ? _parentCanvas.scaleFactor : 1f;
+
+            bool kbVisible;
+            float kbPixels;
+            ReadKeyboard(out kbVisible, out kbPixels);
+            float kbCanvas = kbVisible ? ChatboxHelpers.KeyboardCanvasHeight(kbPixels, scale, ch) : 0f;
+            Rect safe = Screen.safeArea;
+
+            if (!force && Mathf.Approximately(cw, _lastCanvasW) && Mathf.Approximately(ch, _lastCanvasH)
+                && Mathf.Approximately(kbCanvas, _lastKbCanvas) && kbVisible == _lastKbVisible && safe == _lastSafeArea)
+                return;
+            _lastCanvasW = cw; _lastCanvasH = ch; _lastKbCanvas = kbCanvas; _lastKbVisible = kbVisible; _lastSafeArea = safe;
+
+            float insetL, insetR, insetB;
+            ChatboxHelpers.SafeInsets(safe, Screen.width, Screen.height, cw, ch, out insetL, out insetR, out insetB);
+            float centerX, width;
+            ChatboxHelpers.ComputeBoxPlacement(cw, insetL, insetR, ChatboxHelpers.SideMargin, ChatboxHelpers.MaxBoxWidth, out centerX, out width);
+            restingBottomY = ChatboxHelpers.RestingBottom(insetB);
+            _boxWidth = width;
+            _mode = ChatboxHelpers.ChooseLayout(ChatboxHelpers.AvailableHeight(ch, restingBottomY, kbCanvas, kbVisible));
+            ApplyKitLayout(centerX);
+        }
+
+        private void ApplyKitLayout(float centerX)
+        {
+            float w = _boxWidth;
+            var mode = _mode;
+            float p = ChatboxHelpers.PortraitSize(mode);
+            float h = ChatboxHelpers.BoxHeight(mode);
+            float pad = ChatboxHelpers.BoxPadding;
+            float gap = ChatboxHelpers.BoxGap;
+            float row = ChatboxHelpers.RowHeight;
+
+            panelRect.sizeDelta = new Vector2(w, h);
+            panelRect.anchoredPosition = new Vector2(centerX, panelRect.anchoredPosition.y);
+
+            // Input row.
+            Place(messageInputField, pad, pad, Mathf.Max(0f, w - 2f * pad - ChatboxHelpers.SendWidth - gap), row);
+            Place(sendButton, w - pad - ChatboxHelpers.SendWidth, pad, ChatboxHelpers.SendWidth, row);
+
+            // Chips row (Full layout only), shop/guild button at its right end.
+            bool chipsOn = ChatboxHelpers.ChipsVisible(mode);
+            float chipsY = pad + row + gap;
+            int active = 0;
+            if (quickReplyButtons != null)
+                for (int i = 0; i < quickReplyButtons.Length; i++) if (ChipHasText(i)) active++;
+            bool shopOn = _shopWanted && chipsOn;
+            float chipW = ChatboxHelpers.ChipWidth(w, active, shopOn);
+            int slot = 0;
+            if (quickReplyButtons != null)
+                for (int i = 0; i < quickReplyButtons.Length; i++)
+                {
+                    Button b = quickReplyButtons[i];
+                    if (b == null) continue;
+                    bool on = chipsOn && ChipHasText(i);
+                    ShowIf(b, on);
+                    if (!on) continue;
+                    Place(b, pad + slot * (chipW + gap), chipsY, chipW, row);
+                    slot++;
+                }
+            if (shopButton != null)
+            {
+                ShowIf(shopButton, shopOn);
+                Place(shopButton, w - pad - ChatboxHelpers.ShopWidth, chipsY, ChatboxHelpers.ShopWidth, row);
+            }
+
+            // Portrait square, top-left.
+            float py = h - pad - p;
+            Place(portraitRoot, pad, py, p, p, 0.5f);
+            if (portraitBodyImage != null)
+            {
+                var brt = portraitBodyImage.rectTransform;
+                brt.anchorMin = brt.anchorMax = brt.pivot = new Vector2(0.5f, 0.5f);
+                brt.sizeDelta = new Vector2(p * 0.56f, p * 0.56f);
+                brt.anchoredPosition = new Vector2(0f, -p * 0.144f);
+            }
+            if (portraitHeadImage != null)
+            {
+                var hrt = portraitHeadImage.rectTransform;
+                hrt.anchorMin = hrt.anchorMax = hrt.pivot = new Vector2(0.5f, 0.5f);
+                hrt.sizeDelta = new Vector2(p * 0.56f, p * 0.56f);
+                hrt.anchoredPosition = new Vector2(0f, p * 0.154f);
+            }
+            if (_portraitInitial != null) _portraitInitial.fontSize = p * 0.45f;
+
+            // Close button, top-right.
+            Place(closeButton, w - pad - ChatboxHelpers.CloseSize, h - pad - ChatboxHelpers.CloseSize, ChatboxHelpers.CloseSize, ChatboxHelpers.CloseSize);
+
+            // Text column beside the portrait: header, echo, body, footer.
+            float colX = ChatboxHelpers.TextColumnLeft(mode);
+            float colW = ChatboxHelpers.TextColumnWidth(w, mode);
+            float hy = h - pad - ChatboxHelpers.HeaderHeight;
+            float plateW = ChatboxHelpers.NamePlateWidth(colW);
+            Place(_namePlate, colX, hy, plateW, ChatboxHelpers.HeaderHeight);
+            Place(speakerNameText, colX + 10f, hy, Mathf.Max(0f, plateW - 20f), ChatboxHelpers.HeaderHeight);
+            Place(_standingBg != null ? (Component)_standingBg : standingBadgeText, colX + plateW + gap, hy, ChatboxHelpers.BadgeWidth, ChatboxHelpers.HeaderHeight);
+            Place(moodBadgeBackground, colX + plateW + gap + ChatboxHelpers.BadgeWidth + gap, hy, ChatboxHelpers.BadgeWidth, ChatboxHelpers.HeaderHeight);
+
+            bool echoOn = ChatboxHelpers.EchoVisible(mode);
+            ShowIf(playerEchoText, echoOn);
+            Place(playerEchoText, colX, hy - ChatboxHelpers.HeaderGap - ChatboxHelpers.EchoHeight, colW, ChatboxHelpers.EchoHeight);
+            Place(dialogueBodyText, colX, py + ChatboxHelpers.StatusHeight, colW, ChatboxHelpers.BodyHeight(mode));
+            Place(deltaToastText, colX, py, colW * 0.6f, ChatboxHelpers.StatusHeight);
+            Place(statusHintText, colX + colW * 0.6f, py, colW * 0.4f, ChatboxHelpers.StatusHeight);
+        }
+
+        private bool ChipHasText(int i)
+            => CurrentQuickReplies != null && i < CurrentQuickReplies.Length && !string.IsNullOrWhiteSpace(CurrentQuickReplies[i]);
+
         private void ApplyPortrait(VillageNpc npc)
         {
-            if (portraitFrameImage != null)
-                portraitFrameImage.color = npc.AccentColor;
+            // Swappable slot (#211): Resources/Portraits/<npcId> wins; otherwise the NPC's procedural head/body, else an initial.
+            Sprite art = LoadPortrait(npc.NpcId);
+            bool hasArt = art != null;
+            if (_portraitArt != null)
+            {
+                _portraitArt.sprite = art;
+                _portraitArt.enabled = hasArt;
+            }
 
+            bool proc = false;
             if (portraitBodyImage != null)
             {
                 portraitBodyImage.sprite = npc.PortraitBodySprite;
-                portraitBodyImage.enabled = portraitBodyImage.sprite != null;
+                portraitBodyImage.enabled = !hasArt && portraitBodyImage.sprite != null;
+                proc |= portraitBodyImage.enabled;
             }
             if (portraitHeadImage != null)
             {
                 portraitHeadImage.sprite = npc.PortraitHeadSprite;
-                portraitHeadImage.enabled = portraitHeadImage.sprite != null;
+                portraitHeadImage.enabled = !hasArt && portraitHeadImage.sprite != null;
+                proc |= portraitHeadImage.enabled;
             }
+            if (_portraitInitial != null)
+            {
+                _portraitInitial.gameObject.SetActive(!hasArt && !proc);
+                _portraitInitial.text = ChatboxHelpers.PortraitInitial(npc.DisplayName);
+            }
+            if (_portraitBackdrop != null)
+                _portraitBackdrop.color = ChatboxHelpers.PortraitPlateColor(npc.AccentColor, _moodColor);
+        }
+
+        /// <summary>Portrait sprite from Resources/Portraits/&lt;npcId&gt;; null when absent. Misses are cached too, so Resources is hit once per id.</summary>
+        private static Sprite LoadPortrait(string npcId)
+        {
+            string path = ChatboxHelpers.PortraitResourcePath(npcId);
+            if (path == null) return null;
+            if (PortraitCache.TryGetValue(path, out Sprite cached)) return cached;
+            Sprite s = Resources.Load<Sprite>(path);
+            PortraitCache[path] = s;
+            return s;
         }
 
         private void ApplyMood(string rawMood)
@@ -415,7 +748,7 @@ namespace ProjectFrontier
             ChatboxHelpers.MoodVisual mv = ChatboxHelpers.GetMoodVisual(rawMood);
             CurrentMood = mv.MoodKey;
             Color badgeColor = ChatboxHelpers.ParseHex(mv.BadgeHex, FrontierPalette.ForgeSoot);
-            Color labelColor = ChatboxHelpers.ParseHex(mv.TextHex, FrontierPalette.CreamParchment);
+            Color labelColor = ChatboxHelpers.ReadableTextOn(badgeColor, FrontierPalette.InkDark, FrontierPalette.CreamParchment);
 
             if (moodBadgeBackground != null) moodBadgeBackground.color = badgeColor;
             if (moodBadgeText != null)
@@ -424,6 +757,12 @@ namespace ProjectFrontier
                 moodBadgeText.color = labelColor;
             }
             if (portraitMoodBarImage != null) portraitMoodBarImage.color = badgeColor;
+
+            // Mood tint (#211): the cream panel and the placeholder portrait plate lean toward the mood colour.
+            _moodColor = badgeColor;
+            if (_panelImage != null) _panelImage.color = ChatboxHelpers.PanelTint(badgeColor);
+            if (_portraitBackdrop != null && _activeNpc != null)
+                _portraitBackdrop.color = ChatboxHelpers.PortraitPlateColor(_activeNpc.AccentColor, badgeColor);
         }
 
         private void RefreshStandingBadge()
@@ -431,7 +770,11 @@ namespace ProjectFrontier
             if (standingBadgeText == null || _activeNpc == null) return;
             var social = FrontierSocialManager.Instance;
             RelationshipState state = social != null ? social.Get(_activeNpc.NpcId).State : RelationshipState.Neutral;
-            standingBadgeText.text = state.ToString().ToUpperInvariant();
+            ChatboxHelpers.StandingVisual sv = ChatboxHelpers.GetStandingVisual(state);
+            standingBadgeText.text = sv.Label;
+            Color standingColor = ChatboxHelpers.ParseHex(sv.BadgeHex, FrontierPalette.ForgeSoot);
+            if (_standingBg != null) _standingBg.color = standingColor;
+            standingBadgeText.color = ChatboxHelpers.ReadableTextOn(standingColor, FrontierPalette.InkDark, FrontierPalette.CreamParchment);
         }
 
         /// <summary>Scripted greeting, opened by a 0-token gossip line when this villager heard a rumor (#16).</summary>
@@ -450,7 +793,7 @@ namespace ProjectFrontier
             Rumor heard = social != null ? social.GetTopHeardRumor(npc.NpcId) : null;
             if (heard == null || deltaToastText == null) return;
             string source = DisplayNameOf(heard.sourceId).ToUpperInvariant();
-            _deltaToastBaseColor = heard.valence < 0f ? FrontierPalette.DuskAlert : FrontierPalette.HearthGold;
+            _deltaToastBaseColor = heard.valence < 0f ? ToastLoss : ToastGain;
             // Compact so it fits the toast slot beside the badges: "VIA BRAM · T-2 A-2".
             string summary = string.Empty;
             if (heard.appliedTrust != 0) summary += " T" + heard.appliedTrust.ToString("+0;-0");
@@ -473,7 +816,7 @@ namespace ProjectFrontier
             string summary = ChatboxHelpers.FormatDeltaSummary(deltas);
             if (string.IsNullOrEmpty(summary)) return;
             int net = deltas.trust + deltas.affection + deltas.respect;
-            _deltaToastBaseColor = net < 0 ? FrontierPalette.DuskAlert : FrontierPalette.HearthGold;
+            _deltaToastBaseColor = net < 0 ? ToastLoss : ToastGain;
             deltaToastText.text = summary;
             deltaToastText.color = _deltaToastBaseColor;
             _deltaToastTimer = 3.5f;
@@ -503,13 +846,7 @@ namespace ProjectFrontier
             {
                 Button btn = quickReplyButtons[i];
                 if (btn == null) continue;
-                btn.interactable = interactable;
-                if (btn.targetGraphic != null)
-                {
-                    btn.targetGraphic.color = interactable
-                        ? FrontierPalette.WithAlpha(FrontierPalette.ElderIndigo, 0.92f)
-                        : FrontierPalette.WithAlpha(FrontierPalette.ForgeSoot, 0.55f);
-                }
+                btn.interactable = interactable; // kit buttons dim through the Button's disabled tint
             }
         }
 
@@ -521,12 +858,6 @@ namespace ProjectFrontier
             {
                 bool canSend = !IsWaitingForReply && hasText;
                 sendButton.interactable = canSend;
-                if (sendButton.targetGraphic != null)
-                {
-                    sendButton.targetGraphic.color = canSend
-                        ? FrontierPalette.FrontierTeal
-                        : FrontierPalette.WithAlpha(FrontierPalette.ForgeSoot, 0.7f);
-                }
             }
             if (sendButtonLabel != null)
             {
@@ -545,7 +876,7 @@ namespace ProjectFrontier
             if (noAiConfigured)
             {
                 statusHintText.text = "DEV: BUILT-IN LINES (NO AI KEY)";
-                statusHintText.color = FrontierPalette.WithAlpha(FrontierPalette.BrassBorder, 0.85f);
+                statusHintText.color = StatusInk;
                 return;
             }
 #endif
