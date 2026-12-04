@@ -442,7 +442,7 @@ namespace ProjectFrontier
                 AddActionRow(left, sub, "DRINK", true, FrontierPalette.HearthGold,
                     () => { mgr.UsePotion(id, out string msg); ShowFeedbackToast(msg); });
             }
-            else if (item.Category == ItemCategory.Herb)
+            else if (item.Category == ItemCategory.Herb || item.Category == ItemCategory.Food)
             {
                 string id = item.Id;
                 AddActionRow(left, sub, "EAT", true, FrontierPalette.HearthGold,
