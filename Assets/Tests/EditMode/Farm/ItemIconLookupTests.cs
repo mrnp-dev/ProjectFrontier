@@ -33,7 +33,14 @@ namespace ProjectFrontier.Farm.Tests
                 Assert.IsFalse(string.IsNullOrEmpty(key));
                 keys.Add(key);
             }
-            Assert.AreEqual(categories.Length, keys.Count); // four categories -> four different keys
+            Assert.AreEqual(categories.Length, keys.Count); // one distinct key per category (Tool added in #232)
+        }
+
+        [Test]
+        public void FallbackKeyFor_Tool_HasItsOwnKey_NotMaterial()
+        {
+            Assert.AreEqual("placeholder_tool", ItemIconLookup.FallbackKeyFor(ItemCategory.Tool));
+            Assert.AreNotEqual(ItemIconLookup.FallbackKeyFor(ItemCategory.Material), ItemIconLookup.FallbackKeyFor(ItemCategory.Tool));
         }
 
         [Test]

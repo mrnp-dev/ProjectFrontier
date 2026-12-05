@@ -28,7 +28,7 @@ namespace ProjectFrontier.Farm.Tests
             Assert.AreEqual(2, t.SelectedSlot);
         }
 
-        [TestCase(3), TestCase(-1), TestCase(4), TestCase(99)]
+        [TestCase(4), TestCase(-1), TestCase(5), TestCase(99)]
         public void EmptyOrInvalidSlot_CannotBeSelected(int slot)
         {
             var t = new ToolbarState();
@@ -40,7 +40,7 @@ namespace ProjectFrontier.Farm.Tests
         [Test] public void Changed_FiresOnlyOnRealChange()
         {
             var t = new ToolbarState(); int n = 0; t.Changed += () => n++;
-            t.Select(3); Assert.AreEqual(0, n);
+            t.Select(4); Assert.AreEqual(0, n);   // slot 4 is the first empty slot (axe took slot 3 in #232)
             t.Select(0); Assert.AreEqual(1, n);
         }
 
@@ -53,7 +53,7 @@ namespace ProjectFrontier.Farm.Tests
             Assert.IsFalse(old.HasSelection);
         }
 
-        [TestCase(-5), TestCase(4), TestCase(5), TestCase(500)]
+        [TestCase(-5), TestCase(5), TestCase(6), TestCase(500)]
         public void LoadSaved_ClampsGarbageToNone(int saved)
         {
             var t = new ToolbarState(); t.LoadSaved(saved);
@@ -74,13 +74,14 @@ namespace ProjectFrontier.Farm.Tests
             Assert.IsFalse(inv3.Toolbar.HasSelection);
         }
 
-        [Test] public void HotbarHasEightToolSlots_ThreeFilledAndFiveEmpty()
+        [Test] public void HotbarHasEightToolSlots_FourFilledAndFourEmpty()
         {
             Assert.AreEqual(8, ToolbarState.SlotCount);
             Assert.IsFalse(ToolbarState.IsEmpty(0));
             Assert.IsFalse(ToolbarState.IsEmpty(1));
             Assert.IsFalse(ToolbarState.IsEmpty(2));
-            for (int i = 3; i < ToolbarState.SlotCount; i++) Assert.IsTrue(ToolbarState.IsEmpty(i), "slot " + i);
+            Assert.IsFalse(ToolbarState.IsEmpty(3));   // axe (#232)
+            for (int i = 4; i < ToolbarState.SlotCount; i++) Assert.IsTrue(ToolbarState.IsEmpty(i), "slot " + i);
         }
 
         [TestCase(0, ""), TestCase(1, "hoe"), TestCase(2, "watering can"), TestCase(3, "sickle")]
@@ -110,10 +111,19 @@ namespace ProjectFrontier.Farm.Tests
             Assert.IsFalse(t.HasSelection);
         }
 
-        [Test] public void FiveEmptySlots_CannotBeSelected()
+        [Test] public void Slot3_IsTheAxe_AndCanBeSelected()
         {
             var t = new ToolbarState();
-            for (int i = 3; i < ToolbarState.SlotCount; i++) Assert.IsFalse(t.Select(i), "slot " + i);
+            Assert.IsTrue(t.Select(3));
+            Assert.AreEqual(ItemCatalog.ToolAxe, t.SelectedToolId);
+            var u = new ToolbarState(); u.LoadSaved(4);   // saved = slot + 1
+            Assert.AreEqual(ItemCatalog.ToolAxe, u.SelectedToolId);
+        }
+
+        [Test] public void FourEmptySlots_CannotBeSelected()
+        {
+            var t = new ToolbarState();
+            for (int i = 4; i < ToolbarState.SlotCount; i++) Assert.IsFalse(t.Select(i), "slot " + i);
             Assert.IsFalse(t.HasSelection);
         }
     }

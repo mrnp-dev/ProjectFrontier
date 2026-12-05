@@ -81,6 +81,7 @@ namespace ProjectFrontier
                 "placeholder_seed" => FrontierPalette.MeadowMoss,
                 "placeholder_herb" => FrontierPalette.FrontierTeal,
                 "placeholder_potion" => FrontierPalette.HearthGold,
+                "placeholder_tool" => FrontierPalette.SteelPlate,
                 _ => Color.Lerp(FrontierPalette.CobbleStone, FrontierPalette.TimberWarm, 0.5f) // grey-brown
             };
             Color border = Color.Lerp(fill, FrontierPalette.InkDark, 0.5f);
