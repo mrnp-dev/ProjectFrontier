@@ -15,13 +15,13 @@ namespace ProjectFrontier.Farm
         /// <summary>Placeholder tools per slot ("" = empty slot). Keeps 8 tool slots (#197 owner decision #3).</summary>
         private static readonly string[] ToolIds =
         {
-            "hoe", "watering can", "sickle",
-            string.Empty, string.Empty, string.Empty, string.Empty, string.Empty
+            "hoe", "watering can", "sickle", ItemCatalog.ToolAxe,
+            string.Empty, string.Empty, string.Empty, string.Empty
         };
         private static readonly string[] ToolLabels =
         {
-            "HOE", "WATER", "SICKLE",
-            string.Empty, string.Empty, string.Empty, string.Empty, string.Empty
+            "HOE", "WATER", "SICKLE", "AXE",
+            string.Empty, string.Empty, string.Empty, string.Empty
         };
 
         public int SelectedSlot { get; private set; } = None;

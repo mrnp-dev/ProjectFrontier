@@ -50,6 +50,12 @@ namespace ProjectFrontier
         public InventoryState Inventory { get; private set; }
         /// <summary>Energy bar state (#69).</summary>
         public EnergyState Energy { get; } = new EnergyState();
+        /// <summary>Homestead trees and the axe (#232). Saved in the optional <c>grove</c> block.</summary>
+        public TreeGrove Grove { get; private set; }
+        public AxeState Axe { get; } = new AxeState();
+        private float _treeTickTimer;
+        public const float TreeChopRadius = 1.7f;
+        private const double MaxOfflineTreeSec = 7d * 24d * 3600d;
 
         /// <summary>Character creation (#149): name and placeholder look, saved as optional farm save fields.</summary>
         public string PlayerName { get; private set; } = PlayerProfileRules.DefaultName;
@@ -134,6 +140,8 @@ namespace ProjectFrontier
             Grid = new ChunkedFarmGrid(Mathf.Max(1, chunksX), Mathf.Max(1, chunksY));
             Inventory = new InventoryState(seedStarterKit: true);
             Pet = new PetState();
+            Grove = new TreeGrove();
+            HomesteadTreesView.Create(Grove, transform, spriteLitMaterial);
 
             _slot = SaveSlots.Active;
             _localPath = Path.Combine(Application.persistentDataPath, SaveSlots.LocalFile(LocalFileName, _slot));
@@ -147,6 +155,7 @@ namespace ProjectFrontier
                 PlayerLook = PlayerProfileRules.ClampLook(local.look);
                 LastArea = AreaCatalog.ResolveOrDefault(local.lastArea, 1);
                 Pet.LoadFrom(local.pet);
+                Grove.LoadFrom(local.grove, Axe, OfflineTreeSec(local.savedAtUnixMs));   // old saves: grove missing = trees standing, axe full (#232)
                 Grid.LoadFromSaveData(local.plots);
                 _localSavedAt = local.savedAtUnixMs;
                 _cloudBaselineAt = Math.Max(0L, local.cloudBaselineAt);   // v1 saves: 0 = never synced (#33)
@@ -212,6 +221,7 @@ namespace ProjectFrontier
         private void Update()
         {
             _cloud?.Tick();   // retries the cloud read until it succeeds, then any pending write (#48)
+            TickTrees();
             // Zero per-frame crop ticks! Only prune active potion buffs at 1 Hz when a buff is running.
             if (Inventory == null || Inventory.ActiveBuffs.Count == 0) return;
             _buffPruneTimer += Time.unscaledDeltaTime;
@@ -293,6 +303,58 @@ namespace ProjectFrontier
         };
 
         // ------------------------------------------------------------------ gameplay actions
+
+        // ------------------------------------------------------------------ trees (#232)
+
+        private float OfflineTreeSec(long savedAtUnixMs)
+        {
+            if (savedAtUnixMs <= 0) return 0f;
+            double sec = (NowUnixMs - savedAtUnixMs) / 1000d;
+            return (float)Math.Max(0d, Math.Min(MaxOfflineTreeSec, sec));
+        }
+
+        /// <summary>Stumps regrow on game time; the loop only runs while a stump exists, so a full grove costs nothing.</summary>
+        private void TickTrees()
+        {
+            if (Grove == null || !Grove.AnyFelled) return;
+            _treeTickTimer += Time.deltaTime;
+            if (_treeTickTimer < 1f) return;
+            float elapsed = _treeTickTimer;
+            _treeTickTimer = 0f;
+            if (Grove.Advance(elapsed) > 0) _dirty = true;
+        }
+
+        /// <summary>
+        /// One axe swing at the nearest standing tree around <paramref name="x"/>, <paramref name="y"/>. Returns false
+        /// (so the caller falls back to the plot action) when the axe is not selected or no tree is in reach.
+        /// </summary>
+        public bool TryChopNearestTree(float x, float y)
+        {
+            if (Grove == null || Inventory == null) return false;
+            if (Inventory.Toolbar.SelectedToolId != ItemCatalog.ToolAxe) return false;
+            if (!Grove.TryFindNearest(x, y, TreeChopRadius, out int index)) return false;
+
+            GroveChop chop = Grove.Chop(index, Axe);
+            TreeSpot spot = Grove.Spot(index);
+            var at = new Vector3(spot.X, spot.Y + 1.2f, 0f);
+            if (chop.AxeWasBroken)
+            {
+                StatusFeedback?.Invoke("Your axe is broken.");
+                return true;
+            }
+            if (!chop.Landed) return true;   // wrong tier: nothing happened and nothing was spent
+
+            _dirty = true;
+            PlayerController2D.Instance?.Motion?.PlayPickupPop();
+            if (chop.Outcome == ChopOutcome.Felled)
+            {
+                if (chop.Wood > 0) Inventory.AddItem(ItemCatalog.Wood, chop.Wood);
+                FeelManager.Instance?.PlayPickupFeedback(at, "+" + chop.Wood + " Wood");
+                SynthAudioManager.Instance?.PlayPickup();
+            }
+            if (chop.AxeBrokeNow) StatusFeedback?.Invoke("Your axe broke.");
+            return true;
+        }
 
         public PlotActionResult InteractWithPlot(int gx, int gy)
         {
@@ -906,7 +968,8 @@ namespace ProjectFrontier
                 look = PlayerLook,
                 lastArea = LastArea,
                 inventory = Inventory.ToSaveData(),
-                pet = Pet.ToSaveData()
+                pet = Pet.ToSaveData(),
+                grove = Grove.ToSave(Axe)
             };
             Grid.WriteToSaveData(snapshot.plots);
             return snapshot;
@@ -970,6 +1033,7 @@ namespace ProjectFrontier
             Energy.LoadFrom(cloud.energy);
             LastRaidAftermathKey = Math.Max(0, cloud.lastRaidAftermathKey);
             Pet.LoadFrom(cloud.pet);
+            Grove.LoadFrom(cloud.grove, Axe, OfflineTreeSec(cloud.savedAtUnixMs));
             Pet.CatchUpDays(CurrentDay);
             Grid.LoadFromSaveData(cloud.plots);
             Grid.CatchUpAll(CurrentDay, NowUnixMs);
