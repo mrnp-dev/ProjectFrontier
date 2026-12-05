@@ -82,6 +82,13 @@ namespace ProjectFrontier
 
         // Kit layout state (#211). Layout is recomputed only when one of these inputs changes, never per frame.
         private bool _kitBuilt;
+
+        // Reply area (#223): auto-sizes to fit; if it still does not fit at the minimum size it scrolls. Never ellipsis-cut.
+        private RectTransform _replyViewport;
+        private RectTransform _replyContent;
+        private ScrollRect _replyScroll;
+        private Image _replyMoreCue;
+        private ReplyFitRules.Fit _replyFit;
         private ChatboxHelpers.ChatboxLayoutMode _mode = ChatboxHelpers.ChatboxLayoutMode.Full;
         private float _boxWidth;
         private float _lastCanvasW, _lastCanvasH, _lastKbCanvas;
@@ -187,11 +194,7 @@ namespace ProjectFrontier
             ApplyMood(LlmMoods.Neutral);
 
             if (playerEchoText != null) playerEchoText.text = string.Empty;
-            if (dialogueBodyText != null)
-            {
-                dialogueBodyText.text = BuildGreeting(npc);
-                dialogueBodyText.color = BodyInk;
-            }
+            SetReply(BuildGreeting(npc), BodyInk);
             UpdateStatusHint(usedFallback: false);
             ShowHeardRumorToast(npc);
 
@@ -269,11 +272,7 @@ namespace ProjectFrontier
             if (playerEchoText != null)
                 playerEchoText.text = ChatboxHelpers.FormatPlayerEcho(playerText);
 
-            if (dialogueBodyText != null)
-            {
-                dialogueBodyText.text = ChatboxHelpers.FormatTypingIndicator(npc.DisplayName, 0f);
-                dialogueBodyText.color = TypingInk;
-            }
+            SetReply(ChatboxHelpers.FormatTypingIndicator(npc.DisplayName, 0f), TypingInk);
 
             if (statusHintText != null)
                 statusHintText.text = "WAITING FOR REPLY...";
@@ -307,11 +306,7 @@ namespace ProjectFrontier
             IsWaitingForReply = false;
             if (result == null)
             {
-                if (dialogueBodyText != null)
-                {
-                    dialogueBodyText.text = TurnResponseParser.SilentLine;
-                    dialogueBodyText.color = BodyInk;
-                }
+                SetReply(TurnResponseParser.SilentLine, BodyInk);
                 SetChipsInteractable(true);
                 RefreshInputControls();
                 UpdateStatusHint(usedFallback: true);
@@ -319,11 +314,7 @@ namespace ProjectFrontier
             }
 
             LastTurnResult = result;
-            if (dialogueBodyText != null)
-            {
-                dialogueBodyText.text = result.Dialogue;
-                dialogueBodyText.color = BodyInk;
-            }
+            SetReply(result.Dialogue, BodyInk);
 
             ApplyMood(result.Mood);
             _portraitPulseTimer = 0.28f;
@@ -462,6 +453,7 @@ namespace ProjectFrontier
             Adopt(deltaToastText);
             Adopt(playerEchoText);
             Adopt(dialogueBodyText);
+            BuildReplyScroll();
             Adopt(statusHintText);
             Adopt(portraitRoot);
             if (quickReplyButtons != null)
@@ -507,10 +499,9 @@ namespace ProjectFrontier
             {
                 UiKit.ApplyFont(dialogueBodyText);
                 dialogueBodyText.color = BodyInk;
-                dialogueBodyText.enableAutoSizing = true;
-                dialogueBodyText.fontSizeMin = 13f;
-                dialogueBodyText.fontSizeMax = 20f;
-                dialogueBodyText.overflowMode = TextOverflowModes.Ellipsis;
+                dialogueBodyText.enableAutoSizing = false;   // sized by ReplyFitRules in RefitReply (#223)
+                dialogueBodyText.fontSize = ReplyFitRules.MaxFont;
+                dialogueBodyText.overflowMode = TextOverflowModes.Overflow;
             }
             if (quickReplyButtons != null)
                 for (int i = 0; i < quickReplyButtons.Length; i++)
@@ -533,6 +524,91 @@ namespace ProjectFrontier
                 if (messageInputField.textComponent != null) UiKit.ApplyFont(messageInputField.textComponent);
                 if (inputPlaceholderText != null) UiKit.ApplyFont(inputPlaceholderText);
             }
+        }
+
+        private void SetReply(string text, Color color)
+        {
+            if (dialogueBodyText == null) return;
+            dialogueBodyText.text = text;
+            dialogueBodyText.color = color;
+            RefitReply();
+        }
+
+        // Wraps the scene-built body text in a masked scroll viewport (runtime only; the scene builder is untouched).
+        private void BuildReplyScroll()
+        {
+            if (dialogueBodyText == null || _replyViewport != null) return;
+
+            var vgo = new GameObject("ReplyViewport", typeof(RectTransform), typeof(RectMask2D), typeof(Image), typeof(ScrollRect));
+            vgo.transform.SetParent(panelRect, false);
+            _replyViewport = (RectTransform)vgo.transform;
+            Image hit = vgo.GetComponent<Image>();   // transparent, but catches the drag
+            hit.color = new Color(0f, 0f, 0f, 0f);
+            hit.raycastTarget = true;
+
+            var cgo = new GameObject("ReplyContent", typeof(RectTransform));
+            cgo.transform.SetParent(_replyViewport, false);
+            _replyContent = (RectTransform)cgo.transform;
+            _replyContent.anchorMin = new Vector2(0f, 1f);
+            _replyContent.anchorMax = new Vector2(1f, 1f);
+            _replyContent.pivot = new Vector2(0.5f, 1f);
+            _replyContent.anchoredPosition = Vector2.zero;
+            _replyContent.sizeDelta = Vector2.zero;
+
+            dialogueBodyText.transform.SetParent(_replyContent, false);
+            Stretch(dialogueBodyText.rectTransform);
+            dialogueBodyText.raycastTarget = false;
+
+            _replyScroll = vgo.GetComponent<ScrollRect>();
+            _replyScroll.horizontal = false;
+            _replyScroll.vertical = false;
+            _replyScroll.movementType = ScrollRect.MovementType.Clamped;
+            _replyScroll.scrollSensitivity = 24f;
+            _replyScroll.viewport = _replyViewport;
+            _replyScroll.content = _replyContent;
+            _replyScroll.onValueChanged.AddListener(_ => UpdateReplyMoreCue());
+
+            // Thin gold line along the bottom edge while there is more text below.
+            _replyMoreCue = NewKitImage("ReplyMoreCue", _replyViewport);
+            _replyMoreCue.color = FrontierPalette.HearthGold;
+            RectTransform cue = _replyMoreCue.rectTransform;
+            cue.anchorMin = new Vector2(0f, 0f);
+            cue.anchorMax = new Vector2(1f, 0f);
+            cue.pivot = new Vector2(0.5f, 0f);
+            cue.sizeDelta = new Vector2(0f, 3f);
+            cue.anchoredPosition = Vector2.zero;
+            _replyMoreCue.gameObject.SetActive(false);
+        }
+
+        // Once per reply or layout change, never per frame.
+        private void RefitReply()
+        {
+            if (dialogueBodyText == null || _replyViewport == null) return;
+            Rect r = _replyViewport.rect;
+            if (r.width <= 1f || r.height <= 1f) return;   // not laid out yet; ApplyKitLayout calls us again
+
+            TextMeshProUGUI t = dialogueBodyText;
+            string text = t.text;
+            float w = r.width;
+            _replyFit = ReplyFitRules.Choose(r.height, size =>
+            {
+                t.fontSize = size;
+                return t.GetPreferredValues(text, w, 0f).y;
+            });
+            t.fontSize = _replyFit.FontSize;
+
+            _replyContent.sizeDelta = new Vector2(0f, _replyFit.ContentHeight);
+            _replyContent.anchoredPosition = Vector2.zero;   // back to the top
+            _replyScroll.StopMovement();
+            _replyScroll.vertical = _replyFit.Scrolls;
+            UpdateReplyMoreCue();
+        }
+
+        private void UpdateReplyMoreCue()
+        {
+            if (_replyMoreCue == null || _replyViewport == null) return;
+            bool more = ReplyFitRules.MoreBelow(_replyFit.Scrolls, _replyFit.ContentHeight, _replyViewport.rect.height, _replyContent.anchoredPosition.y);
+            ShowIf(_replyMoreCue, more);
         }
 
         private void Adopt(Component c)
@@ -691,7 +767,8 @@ namespace ProjectFrontier
             bool echoOn = ChatboxHelpers.EchoVisible(mode);
             ShowIf(playerEchoText, echoOn);
             Place(playerEchoText, colX, hy - ChatboxHelpers.HeaderGap - ChatboxHelpers.EchoHeight, colW, ChatboxHelpers.EchoHeight);
-            Place(dialogueBodyText, colX, py + ChatboxHelpers.StatusHeight, colW, ChatboxHelpers.BodyHeight(mode));
+            Place(_replyViewport != null ? (Component)_replyViewport : dialogueBodyText, colX, py + ChatboxHelpers.StatusHeight, colW, ChatboxHelpers.BodyHeight(mode));
+            RefitReply();
             Place(deltaToastText, colX, py, colW * 0.6f, ChatboxHelpers.StatusHeight);
             Place(statusHintText, colX + colW * 0.6f, py, colW * 0.4f, ChatboxHelpers.StatusHeight);
         }
