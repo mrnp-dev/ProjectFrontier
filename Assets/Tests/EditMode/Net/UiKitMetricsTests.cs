@@ -33,29 +33,6 @@ namespace ProjectFrontier.Net.Tests
             Assert.GreaterOrEqual(HomeScreenRules.StackGap(HomeScreenRules.SettingsAnchorY, HomeScreenRules.SecondaryHeight, HomeScreenRules.QuitAnchorY, HomeScreenRules.SecondaryHeight), UiKitMetrics.Gap);
         }
 
-        [Test] public void HomeStatusChipClearsPlayButton()
-        {
-            float playTop = HomeScreenRules.PlayAnchorY * HomeScreenRules.ReferenceHeight + HomeScreenRules.PlayHeight * 0.5f;
-            float chipBottom = HomeScreenRules.StatusAnchorY * HomeScreenRules.ReferenceHeight - HomeScreenRules.StatusHeight * 0.5f;
-            Assert.GreaterOrEqual(chipBottom - playTop, UiKitMetrics.Gap);
-        }
-
-        [Test] public void HomeStatusChipClearsBanner()
-        {
-            float bannerBottom = HomeScreenRules.BannerAnchorY * HomeScreenRules.ReferenceHeight - HomeScreenRules.BannerHeight * 0.5f;
-            float chipTop = HomeScreenRules.StatusAnchorY * HomeScreenRules.ReferenceHeight + HomeScreenRules.StatusHeight * 0.5f;
-            Assert.GreaterOrEqual(bannerBottom - chipTop, UiKitMetrics.Gap * 0.5f);
-        }
-
-        [Test] public void HomeStatusChipTextHasSymmetricVerticalAndHorizontalPadding()
-        {
-            Assert.Greater(HomeScreenRules.StatusPadX, 0f);
-            Assert.Greater(HomeScreenRules.StatusPadY, 0f);
-            Assert.Greater(HomeScreenRules.StatusInnerHeight, 0f);
-            Assert.AreEqual(HomeScreenRules.StatusHeight - HomeScreenRules.StatusPadY * 2f, HomeScreenRules.StatusInnerHeight);
-            Assert.Greater(HomeScreenRules.StatusWidth - HomeScreenRules.StatusPadX * 2f, 0f);
-        }
-
         [Test] public void SignInButtonIsTouchSizedAndClearsBannerAndChip()
         {
             Assert.GreaterOrEqual(HomeScreenRules.SignInHeight, UiKitMetrics.MinTouch);

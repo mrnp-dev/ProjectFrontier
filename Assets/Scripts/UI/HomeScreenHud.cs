@@ -13,7 +13,7 @@ using UnityEngine.UI;
 public sealed class HomeScreenHud : MonoBehaviour
 {
     private FrontierShellUI _shell;
-    private TextMeshProUGUI _status, _playLabel, _hint;
+    private TextMeshProUGUI _playLabel, _hint;
     private GameObject _notice;
     private Button _play, _signIn;
     private bool _shownSignedOut, _signInBusy;
@@ -76,13 +76,6 @@ public sealed class HomeScreenHud : MonoBehaviour
         _signIn.onClick.AddListener(OnSignIn);
         _signIn.gameObject.SetActive(false);   // shown only while signed out (#191)
 
-        var chip = new GameObject("StatusChip", typeof(RectTransform), typeof(Image));
-        chip.transform.SetParent(_content, false);
-        var cr = (RectTransform)chip.transform; cr.anchorMin = cr.anchorMax = new Vector2(0.5f, HomeScreenRules.StatusAnchorY); cr.pivot = new Vector2(0.5f, 0.5f); cr.anchoredPosition = Vector2.zero; cr.sizeDelta = new Vector2(HomeScreenRules.StatusWidth, HomeScreenRules.StatusHeight);
-        var ci = chip.GetComponent<Image>(); UiKit.StylePanel(ci, dark: true); ci.raycastTarget = false;
-        _status = MakeText("StatusText", Vector2.zero, Vector2.zero, 16f, TextAlignmentOptions.Center, chip.transform);
-        var str = _status.rectTransform; str.anchorMin = Vector2.zero; str.anchorMax = Vector2.one; str.offsetMin = new Vector2(HomeScreenRules.StatusPadX, HomeScreenRules.StatusPadY); str.offsetMax = new Vector2(-HomeScreenRules.StatusPadX, -HomeScreenRules.StatusPadY);
-        _status.enableAutoSizing = true; _status.fontSizeMin = 11f; _status.fontSizeMax = 16f;
         _notice = new GameObject("NoticeChip", typeof(RectTransform), typeof(Image));   // sign-in failure + "press back again": its own slot, clear of QUIT/PLAY/SIGN IN/status (#207)
         _notice.transform.SetParent(_content, false);
         var nr = (RectTransform)_notice.transform; nr.anchorMin = nr.anchorMax = new Vector2(0.5f, HomeScreenRules.NoticeAnchorY); nr.pivot = new Vector2(0.5f, 0.5f);
@@ -268,8 +261,6 @@ public sealed class HomeScreenHud : MonoBehaviour
         {
             _shownState = state; _shownReason = reason; _shownSignedOut = signedOut;
             if (_signIn != null) _signIn.gameObject.SetActive(signedOut);
-            _status.text = HomeScreenRules.Status(state, reason, PlayerAuthentication.SignedOutByUser);
-            _status.color = HomeScreenRules.CanPlay(state) ? new Color(0.65f, 0.9f, 0.7f) : new Color(1f, 0.75f, 0.5f);
             _play.interactable = HomeScreenRules.CanPlay(state) || signedOut;
         }
         if (force || _shownProgress < 0)
