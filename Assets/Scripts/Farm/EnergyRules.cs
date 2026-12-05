@@ -23,6 +23,8 @@ namespace ProjectFrontier.Farm
         public const float TiredSpeedMultiplier = 0.7f;
         /// <summary>Energy restored by eating one crop/herb.</summary>
         public const int CropRestore = 15;
+        /// <summary>Energy restored by eating cooked food. One shared value for all food: per-item amounts would need an ItemDef field and a manager edit, out of scope (#114).</summary>
+        public const int FoodRestoreAmount = 25;
 
         public static int Cost(EnergyAction action)
         {
@@ -50,7 +52,12 @@ namespace ProjectFrontier.Farm
         public static int FromSave(int saved) => saved < 0 ? MaxEnergy : Math.Min(MaxEnergy, saved);
 
         /// <summary>Restore amount for eating an item; 0 when the item is not food.</summary>
-        public static int FoodRestore(ItemCategory category) => category == ItemCategory.Herb ? CropRestore : 0;
+        public static int FoodRestore(ItemCategory category) => category switch
+        {
+            ItemCategory.Herb => CropRestore,
+            ItemCategory.Food => FoodRestoreAmount,
+            _ => 0
+        };
     }
 
     /// <summary>Live energy value with a change event. No allocation after construction.</summary>

@@ -10,7 +10,8 @@ namespace ProjectFrontier.Farm
         Seed = 0,
         Herb = 1,
         Potion = 2,
-        Material = 3
+        Material = 3,
+        Food = 4
     }
 
     public enum BuffKind
@@ -144,6 +145,15 @@ namespace ProjectFrontier.Farm
         public const string PotionSunpetalTea = "potion_sunpetal_tea";
         public const string PotionEmberTonic = "potion_ember_tonic";
 
+        public const string FoodMossyStew = "food_mossy_stew";
+        public const string FoodSunpetalCake = "food_sunpetal_cake";
+        public const string PotionMossbloomDraught = "potion_mossbloom_draught";
+        public const string PotionQuickstepBrew = "potion_quickstep_brew";
+        public const string RecipeMossyStew = "recipe_mossy_stew";
+        public const string RecipeSunpetalCake = "recipe_sunpetal_cake";
+        public const string RecipeMossbloomDraught = "recipe_mossbloom_draught";
+        public const string RecipeQuickstepBrew = "recipe_quickstep_brew";
+
         public const string CropMoonmint = "moonmint";
         public const string CropSunpetal = "sunpetal";
         public const string CropEmberroot = "emberroot";
@@ -173,6 +183,11 @@ namespace ProjectFrontier.Farm
             new ItemDef(PotionMoonmintSalve, "Moonmint Salve", "Restores +40 vitality.", ItemCategory.Potion, buyPrice: 0, sellPrice: 20, BuffKind.Heal, 40f, 0f),
             new ItemDef(PotionSunpetalTea, "Sunpetal Tea", "+20% movement speed for 60s.", ItemCategory.Potion, buyPrice: 0, sellPrice: 32, BuffKind.Swiftness, 0.20f, 60f),
             new ItemDef(PotionEmberTonic, "Ember Tonic", "+25% combat might for 90s.", ItemCategory.Potion, buyPrice: 0, sellPrice: 48, BuffKind.EmberMight, 0.25f, 90f),
+
+            new ItemDef(FoodMossyStew, "Mossy Stew", "Hearty stew. Restores energy.", ItemCategory.Food, buyPrice: 0, sellPrice: 12),
+            new ItemDef(FoodSunpetalCake, "Sunpetal Cake", "Sweet petal cake. Restores energy.", ItemCategory.Food, buyPrice: 0, sellPrice: 16),
+            new ItemDef(PotionMossbloomDraught, "Mossbloom Draught", "Restores +55 vitality.", ItemCategory.Potion, buyPrice: 0, sellPrice: 28, BuffKind.Heal, 55f, 0f),
+            new ItemDef(PotionQuickstepBrew, "Quickstep Brew", "+10% movement speed for 45s.", ItemCategory.Potion, buyPrice: 0, sellPrice: 22, BuffKind.Swiftness, 0.10f, 45f),
 
             new ItemDef(OreRuinIron, "Ruin Iron Ore", "Rust-red ore from the Frontier Ruins. Bram forges it.", ItemCategory.Material, buyPrice: 0, sellPrice: 12),
             new ItemDef(PartMossHide, "Mossy Hide", "Springy hide shed by Mosslings.", ItemCategory.Material, buyPrice: 0, sellPrice: 6),
@@ -204,7 +219,27 @@ namespace ProjectFrontier.Farm
                 RecipeEmberTonic, "Ember Tonic", PotionEmberTonic, 1,
                 unlockedByDefault: false, pipUnlockPrice: 40,
                 new RecipeIngredient(HerbSunpetal, 1),
-                new RecipeIngredient(HerbEmberroot, 2))
+                new RecipeIngredient(HerbEmberroot, 2)),
+            new RecipeDef(
+                RecipeMossyStew, "Mossy Stew", FoodMossyStew, 1,
+                unlockedByDefault: false, pipUnlockPrice: 15,
+                new RecipeIngredient(HerbMoonmint, 2),
+                new RecipeIngredient(PartMossHide, 1)),
+            new RecipeDef(
+                RecipeSunpetalCake, "Sunpetal Cake", FoodSunpetalCake, 1,
+                unlockedByDefault: false, pipUnlockPrice: 20,
+                new RecipeIngredient(HerbSunpetal, 3),
+                new RecipeIngredient(HerbMoonmint, 1)),
+            new RecipeDef(
+                RecipeMossbloomDraught, "Mossbloom Draught", PotionMossbloomDraught, 1,
+                unlockedByDefault: false, pipUnlockPrice: 30,
+                new RecipeIngredient(HerbMoonmint, 2),
+                new RecipeIngredient(HerbSunpetal, 1)),
+            new RecipeDef(
+                RecipeQuickstepBrew, "Quickstep Brew", PotionQuickstepBrew, 1,
+                unlockedByDefault: false, pipUnlockPrice: 20,
+                new RecipeIngredient(HerbSunpetal, 2),
+                new RecipeIngredient(HerbMoonmint, 1))
         };
 
         private static readonly Dictionary<string, ItemDef> ItemsById = BuildItemMap();
