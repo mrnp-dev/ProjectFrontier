@@ -94,6 +94,18 @@ namespace ProjectFrontier.Net
         /// <summary>The world (camera culling, world scripts) is live only when the stage is not.</summary>
         public static bool WorldLive(bool atMenu) => !atMenu;
 
+        /// <summary>
+        /// Sleep (day rollover) is a Running-only action (#224). With no game loop (isolated component, tests) it stays allowed.
+        /// Ready is the menu stage and must stay inert; Paused, connection loss and run end never sleep.
+        /// </summary>
+        public static bool SleepAllowed(bool hasLoop, bool running) => !hasLoop || running;
+
+        /// <summary>
+        /// A loaded raid ticks only while the world is live (#224): never at the menu stage. Pause and connection hold are
+        /// checked separately by the raid manager.
+        /// </summary>
+        public static bool RaidMayTick(bool atMenu) => WorldLive(atMenu);
+
         private static float Clamp01(float v) => v < 0f ? 0f : (v > 1f ? 1f : v);
         private static int Wrap(int i, int n) { i %= n; return i < 0 ? i + n : i; }
     }

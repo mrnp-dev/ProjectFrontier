@@ -1,4 +1,5 @@
 using ProjectFrontier.Farm;
+using ProjectFrontier.Net;
 using ProjectFrontier.Raid;
 using ProjectFrontier.Social;
 using ProjectFrontier.World;
@@ -256,6 +257,7 @@ namespace ProjectFrontier
                 if (_bannerSeconds <= 0f && _bannerRoot != null) _bannerRoot.SetActive(false);
             }
             if (Simulation == null) return;
+            if (!MenuStageRules.RaidMayTick(FrontierGameLoop.AtMenuStage)) return;   // menu stage: a raid loaded from a save stays frozen and undrawn (#224)
             if (FrontierGameLoop.Instance != null && (FrontierGameLoop.Instance.ConnectionHold || FrontierGameLoop.Instance.State == RunState.Paused)) return;
 
             Simulation.Tick(Time.deltaTime);
