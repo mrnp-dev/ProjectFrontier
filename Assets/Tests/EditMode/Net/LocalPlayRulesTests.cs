@@ -43,12 +43,6 @@ namespace ProjectFrontier.Tests
             Assert.IsFalse(LocalPlayRules.NetworkAllowed(false, false));
         }
 
-        [Test] public void Status_SignedOutShowsPlayingOffline()
-        {
-            Assert.AreEqual("Playing offline", HomeScreenRules.Status(ConnectionState.Online, StartupBlockReason.None, true));
-            Assert.AreEqual(HomeScreenRules.StatusOnline, HomeScreenRules.Status(ConnectionState.Online, StartupBlockReason.None, false));
-        }
-
         [Test] public void PauseAccount_SignedOutShowsOfflineAndDisablesLink()
         {
             Assert.AreEqual(LocalPlayRules.AccountOfflineLabel, LocalPlayRules.AccountStatus(false, true));

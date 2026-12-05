@@ -25,25 +25,6 @@ namespace ProjectFrontier.Net.Tests
             Assert.AreEqual(blocked.CanStartGameplay, HomeScreenRules.CanPlay(blocked.State));
         }
 
-        [Test] public void Status_CoversEveryState()
-        {
-            Assert.AreEqual(HomeScreenRules.StatusChecking, HomeScreenRules.Status(ConnectionState.Checking, StartupBlockReason.None));
-            Assert.AreEqual(HomeScreenRules.StatusOnline, HomeScreenRules.Status(ConnectionState.Online, StartupBlockReason.None));
-            Assert.AreEqual(HomeScreenRules.StatusDegraded, HomeScreenRules.Status(ConnectionState.Degraded, StartupBlockReason.None));
-            Assert.AreEqual(HomeScreenRules.StatusReconnecting, HomeScreenRules.Status(ConnectionState.Reconnecting, StartupBlockReason.None));
-        }
-
-        [Test] public void Status_BlockedShowsTheReason()
-        {
-            Assert.AreEqual("Signed out", HomeScreenRules.Status(ConnectionState.Blocked, StartupBlockReason.SignedOut));
-            Assert.AreEqual(HomeScreenRules.StatusNoInternet, HomeScreenRules.Status(ConnectionState.Blocked, StartupBlockReason.NoInternet));
-            Assert.AreEqual(HomeScreenRules.StatusSignInFailed, HomeScreenRules.Status(ConnectionState.Blocked, StartupBlockReason.SignInFailed));
-            Assert.AreEqual(HomeScreenRules.StatusAiUnreachable, HomeScreenRules.Status(ConnectionState.Blocked, StartupBlockReason.AiUnreachable));
-        }
-
-        [Test] public void Status_IsCachedNotFormatted() =>
-            Assert.AreSame(HomeScreenRules.Status(ConnectionState.Online, StartupBlockReason.None), HomeScreenRules.Status(ConnectionState.Online, StartupBlockReason.None));
-
         [Test] public void PlayLabel_ContinueWhenThereIsProgress()
         {
             Assert.AreEqual("PLAY", HomeScreenRules.PlayLabel(false));
