@@ -121,6 +121,8 @@ namespace ProjectFrontier.Farm
         public List<PlotSaveEntry> plots = new List<PlotSaveEntry>();
         /// <summary>The companion (#23). Saves from before #23 load with an empty species: no pet yet.</summary>
         public PetSaveData pet = new PetSaveData();
+        /// <summary>Trees and axe durability (#232). Optional field, no version bump: older saves load every tree standing and a full axe.</summary>
+        public GroveSaveData grove = new GroveSaveData();
     }
 
     public readonly struct ChunkKey : IEquatable<ChunkKey>

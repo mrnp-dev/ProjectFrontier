@@ -160,9 +160,91 @@ namespace ProjectFrontier
                         SetPx(px, w, h, 11, 8, FrontierPalette.CobbleStone);
                         ApplyOutline(px, w, h, FrontierPalette.InkDark);
                     });
+                case "axe":
+                    return GetOrBuild("icon_tool_axe", 16, 16, (w, h, px) =>
+                    {
+                        // Diagonal wooden handle from bottom-left to upper-right (#232)
+                        for (int i = 2; i <= 11; i++)
+                        {
+                            SetPx(px, w, h, i, i, FrontierPalette.TimberWarm);
+                            SetPx(px, w, h, i + 1, i, FrontierPalette.TimberDark);
+                        }
+                        // Steel head: wide bit on the upper-left of the handle, poll on the other side
+                        FillRect(px, w, h, 6, 10, 4, 4, FrontierPalette.SteelPlate);
+                        FillRect(px, w, h, 4, 11, 2, 3, FrontierPalette.CobbleStone);
+                        FillRect(px, w, h, 10, 11, 2, 2, FrontierPalette.ForgeSoot);
+                        SetPx(px, w, h, 4, 13, FrontierPalette.CreamParchment);
+                        SetPx(px, w, h, 7, 13, FrontierPalette.CreamParchment);
+                        ApplyOutline(px, w, h, FrontierPalette.InkDark);
+                    });
                 default:
                     return GetItemPlaceholderSprite(toolId);
             }
+        }
+
+        /// <summary>
+        /// 32x40 Oak or 24x40 Pine, procedural, 16 PPU (#232). Centre pivot like every other sprite here: the trunk
+        /// base is at the bottom edge, so callers lift the object by half the sprite height.
+        /// </summary>
+        public static Sprite GetTreeSprite(bool pine)
+        {
+            int tw = pine ? 24 : 32;
+            return GetOrBuild(pine ? "tree_pine" : "tree_oak", tw, 40, (w, h, px) =>
+            {
+                int cx = w / 2;
+                // Trunk
+                FillRect(px, w, h, cx - 2, 0, 4, pine ? 12 : 14, FrontierPalette.TimberDark);
+                FillRect(px, w, h, cx - 2, 0, 1, pine ? 12 : 14, FrontierPalette.TimberWarm);
+                FillRect(px, w, h, cx - 3, 0, 6, 2, FrontierPalette.TimberDark);
+                if (pine)
+                {
+                    // Three stacked triangular tiers
+                    for (int tier = 0; tier < 3; tier++)
+                    {
+                        int baseY = 9 + tier * 9;
+                        int half = 10 - tier * 2;
+                        for (int row = 0; row < 11 - tier; row++)
+                        {
+                            int span = Mathf.Max(1, half - row * half / (11 - tier));
+                            FillRect(px, w, h, cx - span, baseY + row, span * 2, 1, row % 3 == 0 ? FrontierPalette.VeteranMoss : FrontierPalette.DeepPine);
+                        }
+                    }
+                }
+                else
+                {
+                    // Round canopy: three overlapping discs, lighter on the upper left
+                    int[] dx = { -6, 6, 0 };
+                    int[] dy = { 24, 24, 29 };
+                    int[] r = { 9, 9, 10 };
+                    for (int d = 0; d < 3; d++)
+                    {
+                        for (int y = -r[d]; y <= r[d]; y++)
+                        for (int x = -r[d]; x <= r[d]; x++)
+                        {
+                            if (x * x + y * y > r[d] * r[d]) continue;
+                            bool lit = x + y > 3 ? false : x - y < -2;
+                            SetPx(px, w, h, cx + dx[d] + x, dy[d] + y, lit ? FrontierPalette.MeadowLight : FrontierPalette.MeadowMoss);
+                        }
+                    }
+                    FillRect(px, w, h, cx - 8, 17, 16, 2, FrontierPalette.VeteranMoss);
+                }
+                ApplyOutline(px, w, h, FrontierPalette.InkDark);
+            });
+        }
+
+        /// <summary>16x10 stump left after a tree is felled (#232).</summary>
+        public static Sprite GetStumpSprite()
+        {
+            return GetOrBuild("tree_stump", 16, 10, (w, h, px) =>
+            {
+                FillRect(px, w, h, 3, 0, 10, 7, FrontierPalette.TimberDark);
+                FillRect(px, w, h, 3, 0, 2, 7, FrontierPalette.TimberWarm);
+                FillRect(px, w, h, 3, 6, 10, 2, FrontierPalette.TimberWarm);
+                FillRect(px, w, h, 5, 6, 6, 1, FrontierPalette.CreamParchment);
+                SetPx(px, w, h, 7, 6, FrontierPalette.TimberDark);
+                SetPx(px, w, h, 8, 7, FrontierPalette.TimberDark);
+                ApplyOutline(px, w, h, FrontierPalette.InkDark);
+            });
         }
 
         /// <summary>16x16 procedural leather satchel icon for the hotbar BAG slot (#197 step 5).</summary>

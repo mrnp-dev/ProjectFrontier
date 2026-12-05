@@ -162,6 +162,13 @@ namespace ProjectFrontier
                 return;
             }
 
+            // Axe selected and a tree in reach: chop it instead of working a plot (#232)
+            if (FrontierFarmManager.Instance != null
+                && FrontierFarmManager.Instance.TryChopNearestTree(transform.position.x, transform.position.y))
+            {
+                return;
+            }
+
             if (_hasTargetPlot && FrontierFarmManager.Instance != null)
             {
                 FrontierFarmManager.Instance.InteractWithPlot(_targetPlotX, _targetPlotY);

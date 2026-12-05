@@ -11,7 +11,9 @@ namespace ProjectFrontier.Farm
         Herb = 1,
         Potion = 2,
         Material = 3,
-        Food = 4
+        Food = 4,
+        /// <summary>Hotbar tools (#232). Never stacked in the bag and not sellable.</summary>
+        Tool = 5
     }
 
     public enum BuffKind
@@ -166,6 +168,10 @@ namespace ProjectFrontier.Farm
         public const string RelicRuinIdol = "relic_ruin_idol";
         public const string RelicWardenHeartstone = "relic_warden_heartstone";
 
+        // Woodcutting (#232): the axe is a hotbar tool (its id is the ToolbarState tool id), wood drops from felled trees.
+        public const string ToolAxe = "axe";
+        public const string Wood = "wood";
+
         public const string RecipeMoonmintSalve = "recipe_moonmint_salve";
         public const string RecipeSunpetalTea = "recipe_sunpetal_tea";
         public const string RecipeEmberTonic = "recipe_ember_tonic";
@@ -194,7 +200,10 @@ namespace ProjectFrontier.Farm
             new ItemDef(PartBeetleShell, "Beetle Shell", "Hard plate from a Rubble Beetle.", ItemCategory.Material, buyPrice: 0, sellPrice: 9),
             new ItemDef(PartSporeSac, "Spore Sac", "Puffy sac from a Sporecap. Handle gently.", ItemCategory.Material, buyPrice: 0, sellPrice: 10),
             new ItemDef(RelicRuinIdol, "Ruin Idol", "A small carved relic from the old builders.", ItemCategory.Material, buyPrice: 0, sellPrice: 40),
-            new ItemDef(RelicWardenHeartstone, "Warden Heartstone", "The teal core of the Mossback Warden. Still warm.", ItemCategory.Material, buyPrice: 0, sellPrice: 80)
+            new ItemDef(RelicWardenHeartstone, "Warden Heartstone", "The teal core of the Mossback Warden. Still warm.", ItemCategory.Material, buyPrice: 0, sellPrice: 80),
+
+            new ItemDef(Wood, "Wood", "Split logs from the Homestead trees.", ItemCategory.Material, buyPrice: 0, sellPrice: 3),
+            new ItemDef(ToolAxe, "Axe", "Fells Oak and Pine. Wears one point per swing.", ItemCategory.Tool, buyPrice: 0, sellPrice: 0)
         };
 
         public static readonly CropDef[] AllCrops =
