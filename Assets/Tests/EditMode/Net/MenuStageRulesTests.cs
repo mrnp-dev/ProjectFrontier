@@ -156,5 +156,31 @@ namespace ProjectFrontier.Net.Tests
         }
 
         [Test] public void PanelScrim_LeavesTheBackdropVisible() { Assert.Greater(MenuStageRules.PanelScrimAlpha, 0.2f); Assert.Less(MenuStageRules.PanelScrimAlpha, 0.7f); }
+
+        // ----- #224: the world is inert at the menu stage -----
+
+        [Test] public void Sleep_NotAllowedAtMenuStage_OrWhenNotRunning()
+        {
+            // loop present, not running (Ready = menu stage, Paused, Won, Lost...): no sleep.
+            Assert.IsFalse(MenuStageRules.SleepAllowed(hasLoop: true, running: false));
+            Assert.IsTrue(MenuStageRules.SleepAllowed(hasLoop: true, running: true));
+        }
+
+        [Test] public void Sleep_AllowedWithNoLoop_SoIsolatedComponentsAndTestsStillWork()
+        {
+            Assert.IsTrue(MenuStageRules.SleepAllowed(hasLoop: false, running: false));
+        }
+
+        [Test] public void Raid_TicksOnlyWhenTheWorldIsLive()
+        {
+            Assert.IsFalse(MenuStageRules.RaidMayTick(atMenu: true));
+            Assert.IsTrue(MenuStageRules.RaidMayTick(atMenu: false));
+        }
+
+        [Test] public void Raid_And_World_Agree_AtEveryStage()
+        {
+            foreach (bool atMenu in new[] { true, false })
+                Assert.AreEqual(MenuStageRules.WorldLive(atMenu), MenuStageRules.RaidMayTick(atMenu));
+        }
     }
 }

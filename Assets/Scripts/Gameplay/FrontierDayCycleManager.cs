@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using ProjectFrontier.Net;
 using ProjectFrontier.World;
 using UnityEngine;
 using UnityEngine.Rendering.Universal;
@@ -148,7 +149,7 @@ namespace ProjectFrontier
         {
             if (IsSleeping) return;
             var loop = FrontierGameLoop.Instance;
-            if (loop != null && loop.State != RunState.Running && loop.State != RunState.Ready) return;
+            if (!MenuStageRules.SleepAllowed(loop != null, loop != null && loop.State == RunState.Running)) return;
 
             loop?.CloseDialogue(completeInteraction: false);
 
