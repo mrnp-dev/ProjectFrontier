@@ -146,6 +146,21 @@ namespace ProjectFrontier.Farm
             Changed?.Invoke();
         }
 
+        /// <summary>
+        /// Repairs one owned gear piece through <see cref="RepairService"/> (#236), deducting the quoted gold once.
+        /// Refusals change nothing. Pieces not owned by this inventory are refused as NoItem.
+        /// </summary>
+        public RepairRefusal RepairGear(GearInstance gear)
+        {
+            if (gear == null || !_gear.Gear.Contains(gear)) return RepairRefusal.NoItem;
+            int gold = Gold;
+            RepairRefusal result = RepairService.Repair(gear, ref gold);
+            if (result != RepairRefusal.None) return result;
+            Gold = gold;
+            Changed?.Invoke();
+            return result;
+        }
+
         public bool TrySpendGold(int amount)
         {
             if (amount < 0) return false;
