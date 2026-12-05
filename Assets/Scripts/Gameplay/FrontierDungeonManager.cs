@@ -208,7 +208,7 @@ namespace ProjectFrontier
         private void DescendNow()
         {
             if (!Run.Descend()) return;
-            FrontierGuildManager.Instance?.RecordObjectiveProgress(BountyObjectiveKind.DungeonClear, null, 1);
+            FrontierGuildManager.Instance?.RecordObjectiveProgress(BountyObjectiveKind.DungeonClear, "floor_" + Run.CurrentFloor, 1);
             if (!SafeLoadFloor(Run.CurrentFloor)) DoLeave(DungeonExitReason.Voluntary);
         }
 
@@ -437,7 +437,7 @@ namespace ProjectFrontier
                     break;
                 case MiniBossState.Defeated:
                     if (Run.MarkBossDefeated())
-                        FrontierGuildManager.Instance?.RecordObjectiveProgress(BountyObjectiveKind.DungeonClear, null, 1);
+                        FrontierGuildManager.Instance?.RecordObjectiveProgress(BountyObjectiveKind.DungeonClear, "boss_mossback", 1);
                     if (_bossShell != null) _bossShell.gameObject.SetActive(false);
                     if (_bossExit != null) _bossExit.gameObject.SetActive(true);
                     SynthAudioManager.Instance?.PlayMilestone();

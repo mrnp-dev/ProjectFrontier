@@ -96,6 +96,8 @@ namespace ProjectFrontier.Guild
         public const string BountyHearthShards = "bounty_hearth_shards";
         public const string BountyEmberReserve = "bounty_ember_reserve";
         public const string BountyRuinsRecon = "bounty_ruins_recon";
+        public const string BountyRuinsDescent = "bounty_ruins_descent";
+        public const string BountyMossbackWarden = "bounty_mossback_warden";
 
         public const int SilverXpThreshold = 100;
         public const int GoldXpThreshold = 250;
@@ -235,7 +237,39 @@ namespace ProjectFrontier.Guild
                 sponsorTrustDelta: 2,
                 sponsorRespectDelta: 4,
                 objectiveSummary: "Clear 1 dungeon floor",
-                staticDescription: "Push into the frontier ruins, clear a sector, and return with an accurate count of what lurks below.")
+                staticDescription: "Push into the frontier ruins, clear a sector, and return with an accurate count of what lurks below."),
+            new BountyDef(
+                id: BountyRuinsDescent,
+                title: "Sunken Hall Descent",
+                minRank: GuildRank.Gold,
+                objectiveKind: BountyObjectiveKind.DungeonClear,
+                targetId: "floor_3",
+                requiredCount: 1,
+                goldReward: 150,
+                guildXpReward: 160,
+                aldricTrustDelta: 6,
+                aldricRespectDelta: 9,
+                sponsorNpcId: "lyra",
+                sponsorTrustDelta: 2,
+                sponsorRespectDelta: 4,
+                objectiveSummary: "Reach floor 3 of the ruins",
+                staticDescription: "The stairs keep going down. Push past the second floor and reach the Sunken Hall alive."),
+            new BountyDef(
+                id: BountyMossbackWarden,
+                title: "Hunt the Mossback Warden",
+                minRank: GuildRank.Gold,
+                objectiveKind: BountyObjectiveKind.DungeonClear,
+                targetId: "boss_mossback",
+                requiredCount: 1,
+                goldReward: 180,
+                guildXpReward: 200,
+                aldricTrustDelta: 8,
+                aldricRespectDelta: 10,
+                sponsorNpcId: "bram",
+                sponsorTrustDelta: 2,
+                sponsorRespectDelta: 4,
+                objectiveSummary: "Defeat the Mossback Warden",
+                staticDescription: "The Keeper of the Sunken Hall has held the ruins for years. Bring it down and the frontier sleeps easier.")
         };
 
         private static readonly Dictionary<string, BountyDef> BountiesById = BuildMap();
