@@ -9,7 +9,8 @@ namespace ProjectFrontier.Farm
         Plant = 1,
         Water = 2,
         Harvest = 3,
-        CombatSwing = 4
+        CombatSwing = 4,
+        Chop = 5
     }
 
     /// <summary>
@@ -35,6 +36,7 @@ namespace ProjectFrontier.Farm
                 case EnergyAction.Water: return 1;
                 case EnergyAction.Harvest: return 2;
                 case EnergyAction.CombatSwing: return 1;
+                case EnergyAction.Chop: return 2;
                 default: return 0;
             }
         }

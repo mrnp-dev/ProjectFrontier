@@ -3,38 +3,23 @@ using System;
 namespace ProjectFrontier.Farm
 {
     /// <summary>
-    /// The player's axe (#232, step 2 of #112): a toolbar tool with durability. Pure C#, no engine types.
-    /// Every chop that lands (a hit or a felling) costs one point. A broken axe (0) cannot chop until repaired
-    /// (repairing is out of scope for #232). Saved as one optional int: a missing or negative value in an older
-    /// save loads as a full axe, so old saves never start with a broken tool.
+    /// The player's axe (#232, updated #238): a farming toolbar tool with no durability — it never wears or breaks
+    /// and spends Energy per landed chop instead. Holds the current tool tier (starting at 1 / Wood) ready for
+    /// future Wood -> Stone -> Iron upgrades. Pure C#, no engine types.
     /// </summary>
     public sealed class AxeState
     {
-        public const int MaxDurability = 40;
-        /// <summary>Tool tier passed to <see cref="TreeRules.Chop"/>. Both tree kinds need tier 1.</summary>
-        public const int Tier = 1;
-        public const int CostPerChop = 1;
+        /// <summary>Starting tool tier (Wood = 1). Both Homestead tree kinds (Oak, Pine) need tier 1.</summary>
+        public const int StarterTier = 1;
 
-        public int Durability { get; private set; } = MaxDurability;
-        public bool IsBroken => Durability <= 0;
-        public event Action Changed;
+        /// <summary>Current tool tier passed to <see cref="TreeRules.Chop"/>. Starts at 1 (Wood).</summary>
+        public int Tier { get; private set; } = StarterTier;
 
-        /// <summary>Spends one chop of durability. False when the axe is already broken.</summary>
-        public bool TryUse()
+        public AxeState() : this(StarterTier) { }
+
+        public AxeState(int tier)
         {
-            if (IsBroken) return false;
-            Durability = Math.Max(0, Durability - CostPerChop);
-            Changed?.Invoke();
-            return true;
+            Tier = Math.Max(StarterTier, tier);
         }
-
-        /// <summary>Restores a saved value: negative (missing in older saves) = full, otherwise clamped to 0..Max.</summary>
-        public void LoadSaved(int saved)
-        {
-            Durability = saved < 0 ? MaxDurability : Math.Min(MaxDurability, saved);
-            Changed?.Invoke();
-        }
-
-        public int ToSaved() => Durability;
     }
 }

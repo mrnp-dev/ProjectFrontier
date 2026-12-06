@@ -18,13 +18,13 @@ namespace ProjectFrontier.Farm
     }
 
     /// <summary>
-    /// Optional farm-save block for trees and the axe (#232). Missing in older saves, which load as: every tree
-    /// standing, axe at full durability. No <see cref="FarmSaveData.version"/> bump.
+    /// Optional farm-save block for trees (#232, updated #238). Missing in older saves, which load as every tree
+    /// standing. No <see cref="FarmSaveData.version"/> bump.
     /// </summary>
     [Serializable]
     public sealed class GroveSaveData
     {
-        /// <summary>-1 = not saved (older saves): the axe loads at full durability.</summary>
+        /// <summary>Legacy pre-#238 field kept for JSON backward compatibility; ignored on load (tools have no durability).</summary>
         public int axeDurability = -1;
         public List<TreeSaveEntry> trees = new List<TreeSaveEntry>();
     }

@@ -203,7 +203,7 @@ namespace ProjectFrontier.Farm
             new ItemDef(RelicWardenHeartstone, "Warden Heartstone", "The teal core of the Mossback Warden. Still warm.", ItemCategory.Material, buyPrice: 0, sellPrice: 80),
 
             new ItemDef(Wood, "Wood", "Split logs from the Homestead trees.", ItemCategory.Material, buyPrice: 0, sellPrice: 3),
-            new ItemDef(ToolAxe, "Axe", "Fells Oak and Pine. Wears one point per swing.", ItemCategory.Tool, buyPrice: 0, sellPrice: 0)
+            new ItemDef(ToolAxe, "Axe", "Fells Oak and Pine. Spends Energy per swing.", ItemCategory.Tool, buyPrice: 0, sellPrice: 0)
         };
 
         public static readonly CropDef[] AllCrops =
