@@ -17,24 +17,18 @@ namespace ProjectFrontier.Farm
         }
     }
 
-    /// <summary>What one swing of the axe did to the grove (#232).</summary>
+    /// <summary>What one swing of the axe did to the grove (#232, updated #238).</summary>
     public readonly struct GroveChop
     {
         public readonly int Index;
         public readonly ChopOutcome Outcome;
         public readonly int Wood;
-        /// <summary>The axe was already broken: nothing happened and nothing was spent.</summary>
-        public readonly bool AxeWasBroken;
-        /// <summary>This swing spent the last point of durability.</summary>
-        public readonly bool AxeBrokeNow;
 
-        public GroveChop(int index, ChopOutcome outcome, int wood, bool axeWasBroken, bool axeBrokeNow)
+        public GroveChop(int index, ChopOutcome outcome, int wood)
         {
             Index = index;
             Outcome = outcome;
             Wood = wood;
-            AxeWasBroken = axeWasBroken;
-            AxeBrokeNow = axeBrokeNow;
         }
 
         public bool Landed => Outcome == ChopOutcome.Hit || Outcome == ChopOutcome.Felled;
@@ -109,26 +103,19 @@ namespace ProjectFrontier.Farm
         }
 
         /// <summary>
-        /// One swing at tree <paramref name="index"/>. A broken axe does nothing and costs nothing. Every swing that
-        /// lands (a hit or the felling blow) wears the axe by <see cref="AxeState.CostPerChop"/>. Wood is the caller's to add.
+        /// One swing at tree <paramref name="index"/>. The axe has no durability and never breaks (#238); Energy is
+        /// spent by the caller when <see cref="GroveChop.Landed"/> is true. Wood is the caller's to add.
         /// </summary>
         public GroveChop Chop(int index, AxeState axe)
         {
             if (index < 0 || index >= _spots.Length || axe == null)
-                return new GroveChop(index, ChopOutcome.None, 0, false, false);
-            if (axe.IsBroken)
-                return new GroveChop(index, ChopOutcome.None, 0, true, false);
+                return new GroveChop(index, ChopOutcome.None, 0);
 
-            ChopResult r = TreeRules.Chop(_states[index], Def(index), AxeState.Tier);
+            ChopResult r = TreeRules.Chop(_states[index], Def(index), axe.Tier);
             bool landed = r.Outcome == ChopOutcome.Hit || r.Outcome == ChopOutcome.Felled;
-            bool brokeNow = false;
             if (landed)
-            {
-                axe.TryUse();
-                brokeNow = axe.IsBroken;
                 TreeChanged?.Invoke(index);
-            }
-            return new GroveChop(index, r.Outcome, r.WoodYielded, false, brokeNow);
+            return new GroveChop(index, r.Outcome, r.WoodYielded);
         }
 
         /// <summary>Advances every stump's regrow timer. Returns how many trees stood up again.</summary>
@@ -146,10 +133,10 @@ namespace ProjectFrontier.Farm
             return regrown;
         }
 
-        /// <summary>Trees that are not in their default state, plus the axe. Written into an optional save block.</summary>
-        public GroveSaveData ToSave(AxeState axe)
+        /// <summary>Trees that are not in their default state. Written into an optional save block.</summary>
+        public GroveSaveData ToSave(AxeState axe = null)
         {
-            var data = new GroveSaveData { axeDurability = axe != null ? axe.ToSaved() : -1 };
+            var data = new GroveSaveData();
             for (int i = 0; i < _states.Length; i++)
             {
                 TreeState s = _states[i];
@@ -160,7 +147,8 @@ namespace ProjectFrontier.Farm
         }
 
         /// <summary>
-        /// Restores a save block. A null block (older save) gives every tree standing and a full axe. Out-of-range
+        /// Restores a save block. A null block (older save) gives every tree standing. Legacy <c>axeDurability</c>
+        /// values (including 0, negative, or huge) are ignored because tools have no durability (#238). Out-of-range
         /// indices are skipped; hits and regrow time are clamped; a felled entry with no time left stands again.
         /// <paramref name="offlineSec"/> is the time since the save was written; stumps regrow by it.
         /// </summary>
@@ -172,7 +160,6 @@ namespace ProjectFrontier.Farm
                 _states[i].Felled = false;
                 _states[i].RegrowRemainingSec = 0f;
             }
-            if (axe != null) axe.LoadSaved(data != null ? data.axeDurability : -1);
             if (data != null && data.trees != null)
             {
                 for (int n = 0; n < data.trees.Count; n++)

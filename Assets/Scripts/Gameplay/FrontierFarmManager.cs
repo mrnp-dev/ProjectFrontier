@@ -335,24 +335,19 @@ namespace ProjectFrontier
             if (!Grove.TryFindNearest(x, y, TreeChopRadius, out int index)) return false;
 
             GroveChop chop = Grove.Chop(index, Axe);
-            TreeSpot spot = Grove.Spot(index);
-            var at = new Vector3(spot.X, spot.Y + 1.2f, 0f);
-            if (chop.AxeWasBroken)
-            {
-                StatusFeedback?.Invoke("Your axe is broken.");
-                return true;
-            }
             if (!chop.Landed) return true;   // wrong tier: nothing happened and nothing was spent
 
             _dirty = true;
+            Energy.Spend(EnergyAction.Chop);   // after the chop landed; never blocks at 0 energy (#238)
             PlayerController2D.Instance?.Motion?.PlayPickupPop();
             if (chop.Outcome == ChopOutcome.Felled)
             {
+                TreeSpot spot = Grove.Spot(index);
+                var at = new Vector3(spot.X, spot.Y + 1.2f, 0f);
                 if (chop.Wood > 0) Inventory.AddItem(ItemCatalog.Wood, chop.Wood);
                 FeelManager.Instance?.PlayPickupFeedback(at, "+" + chop.Wood + " Wood");
                 SynthAudioManager.Instance?.PlayPickup();
             }
-            if (chop.AxeBrokeNow) StatusFeedback?.Invoke("Your axe broke.");
             return true;
         }
 

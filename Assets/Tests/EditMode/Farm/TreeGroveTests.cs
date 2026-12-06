@@ -22,9 +22,12 @@ namespace ProjectFrontier.Farm.Tests
         public void Wood_And_Axe_AreInTheCatalog()
         {
             Assert.IsNotNull(ItemCatalog.GetItem(ItemCatalog.Wood));
-            Assert.IsNotNull(ItemCatalog.GetItem(ItemCatalog.ToolAxe));
-            Assert.AreEqual(ItemCategory.Tool, ItemCatalog.GetItem(ItemCatalog.ToolAxe).Category);
+            ItemDef axe = ItemCatalog.GetItem(ItemCatalog.ToolAxe);
+            Assert.IsNotNull(axe);
+            Assert.AreEqual(ItemCategory.Tool, axe.Category);
             Assert.AreEqual(ItemCategory.Material, ItemCatalog.GetItem(ItemCatalog.Wood).Category);
+            StringAssert.Contains("Energy", axe.Description);
+            StringAssert.DoesNotContain("Wears", axe.Description);
         }
 
         [Test]
@@ -33,6 +36,14 @@ namespace ProjectFrontier.Farm.Tests
             bool found = false;
             for (int i = 0; i < ToolbarState.SlotCount; i++) if (ToolbarState.ToolId(i) == ItemCatalog.ToolAxe) found = true;
             Assert.IsTrue(found);
+        }
+
+        [Test]
+        public void Axe_StartsAtWoodTierOne()
+        {
+            var axe = new AxeState();
+            Assert.AreEqual(1, AxeState.StarterTier);
+            Assert.AreEqual(AxeState.StarterTier, axe.Tier);
         }
 
         [Test]
@@ -56,45 +67,67 @@ namespace ProjectFrontier.Farm.Tests
         }
 
         [Test]
-        public void EverySwingThatLands_CostsOneDurability()
+        public void Axe_NeverBreaks_AfterMoreThanFiftySwings()
         {
             TreeGrove g = Grove(); var axe = new AxeState();
-            Swing(g, axe, 0, TreeTable.OakHitsToFell);
-            Assert.AreEqual(AxeState.MaxDurability - TreeTable.OakHitsToFell, axe.Durability);
+            int landedSwings = 0;
+            int totalWood = 0;
+            // 12 oaks x 5 hits = 60 landed swings (well past old 40-durability cap and 50+ requirement).
+            for (int cycle = 0; cycle < 12; cycle++)
+            {
+                for (int hit = 0; hit < TreeTable.OakHitsToFell; hit++)
+                {
+                    GroveChop c = g.Chop(0, axe);
+                    Assert.IsTrue(c.Landed, "swing " + (landedSwings + 1) + " should land");
+                    landedSwings++;
+                    totalWood += c.Wood;
+                }
+                Assert.IsTrue(g.State(0).Felled);
+                g.Advance(TreeTable.OakRegrowSec + 1f);
+                Assert.IsFalse(g.State(0).Felled);
+            }
+            Assert.GreaterOrEqual(landedSwings, 60);
+            Assert.AreEqual(12 * TreeTable.OakWoodYield, totalWood);
+            Assert.AreEqual(AxeState.StarterTier, axe.Tier);
         }
 
         [Test]
-        public void SwingingAtAStump_CostsNothing()
+        public void SwingingAtAStump_DoesNotLand()
         {
             TreeGrove g = Grove(); var axe = new AxeState();
             Swing(g, axe, 0, TreeTable.OakHitsToFell);
-            int after = axe.Durability;
             GroveChop extra = g.Chop(0, axe);
             Assert.IsFalse(extra.Landed);
-            Assert.AreEqual(after, axe.Durability);
+            Assert.AreEqual(ChopOutcome.None, extra.Outcome);
+            Assert.AreEqual(0, extra.Wood);
         }
 
         [Test]
-        public void BrokenAxe_DoesNothing_AndSpendsNothing()
+        public void OldGroveSave_WithZeroAxeDurability_LoadsCleanly_AndAllowsChopping()
         {
+            GroveSaveData old = JsonUtility.FromJson<GroveSaveData>("{\"axeDurability\":0,\"trees\":[]}");
+            Assert.AreEqual(0, old.axeDurability);
             TreeGrove g = Grove(); var axe = new AxeState();
-            axe.LoadSaved(0);
-            GroveChop c = g.Chop(0, axe);
-            Assert.IsTrue(c.AxeWasBroken);
-            Assert.IsFalse(c.Landed);
-            Assert.AreEqual(0, g.State(0).HitsTaken);
-            Assert.AreEqual(0, axe.Durability);
+            g.LoadFrom(old, axe, 0f);
+            Assert.AreEqual(AxeState.StarterTier, axe.Tier);
+            GroveChop first = g.Chop(0, axe);
+            Assert.IsTrue(first.Landed);
+            Assert.AreEqual(ChopOutcome.Hit, first.Outcome);
+            Assert.AreEqual(1, g.State(0).HitsTaken);
         }
 
         [Test]
-        public void LastPointOfDurability_BreaksTheAxe_ButTheSwingStillLands()
+        public void OldGroveSave_WithNegativeOrHugeAxeDurability_LoadsCleanly_AndAllowsChopping()
         {
-            TreeGrove g = Grove(); var axe = new AxeState();
-            axe.LoadSaved(1);
-            GroveChop c = g.Chop(0, axe);
-            Assert.IsTrue(c.Landed);
-            Assert.IsTrue(c.AxeBrokeNow);
-            Assert.IsTrue(axe.IsBroken);
+            int[] legacyValues = { -5, 0, 9999 };
+            for (int i = 0; i < legacyValues.Length; i++)
+            {
+                var data = new GroveSaveData { axeDurability = legacyValues[i] };
+                TreeGrove g = Grove(); var axe = new AxeState();
+                g.LoadFrom(data, axe, 0f);
+                GroveChop c = g.Chop(0, axe);
+                Assert.IsTrue(c.Landed, "axeDurability=" + legacyValues[i] + " should not block chopping");
+            }
         }
 
         [Test]
@@ -120,20 +153,22 @@ namespace ProjectFrontier.Farm.Tests
         }
 
         [Test]
-        public void Save_RoundTrip_KeepsHitsStumpsAndAxe()
+        public void Save_RoundTrip_KeepsHitsAndStumps_WithoutVersionBump()
         {
+            Assert.AreEqual(4, FarmSaveData.CurrentVersion);
             TreeGrove g = Grove(); var axe = new AxeState();
             Swing(g, axe, 0, 2);                                   // oak partly chopped
             Swing(g, axe, 1, TreeTable.PineHitsToFell);            // pine felled
             GroveSaveData data = g.ToSave(axe);
             Assert.AreEqual(2, data.trees.Count);
+            Assert.AreEqual(-1, data.axeDurability);
 
             TreeGrove g2 = Grove(); var axe2 = new AxeState();
             g2.LoadFrom(JsonUtility.FromJson<GroveSaveData>(JsonUtility.ToJson(data)), axe2, 0f);
             Assert.AreEqual(2, g2.State(0).HitsTaken);
             Assert.IsTrue(g2.State(1).Felled);
             Assert.AreEqual(TreeTable.PineRegrowSec, g2.State(1).RegrowRemainingSec, 0.01f);
-            Assert.AreEqual(axe.Durability, axe2.Durability);
+            Assert.IsTrue(g2.Chop(0, axe2).Landed);
         }
 
         [Test]
@@ -143,17 +178,16 @@ namespace ProjectFrontier.Farm.Tests
         }
 
         [Test]
-        public void OldSave_WithoutGroveBlock_LoadsStandingTreesAndFullAxe()
+        public void OldSave_WithoutGroveBlock_LoadsStandingTrees_AndAllowsChopping()
         {
             // A save from before #232 has no "grove" key: JsonUtility leaves the field default.
             FarmSaveData old = JsonUtility.FromJson<FarmSaveData>("{\"version\":1,\"lastDay\":3}");
             Assert.IsNotNull(old.grove);
             TreeGrove g = Grove(); var axe = new AxeState();
-            axe.LoadSaved(5);
             g.LoadFrom(old.grove, axe, 0f);
             Assert.IsFalse(g.State(0).Felled);
             Assert.AreEqual(0, g.State(0).HitsTaken);
-            Assert.AreEqual(AxeState.MaxDurability, axe.Durability);
+            Assert.IsTrue(g.Chop(0, axe).Landed);
         }
 
         [Test]
@@ -161,8 +195,8 @@ namespace ProjectFrontier.Farm.Tests
         {
             TreeGrove g = Grove(); var axe = new AxeState();
             g.LoadFrom(null, axe, 100f);
-            Assert.AreEqual(AxeState.MaxDurability, axe.Durability);
             Assert.IsFalse(g.State(0).Felled);
+            Assert.IsTrue(g.Chop(0, axe).Landed);
         }
 
         [Test]
@@ -182,10 +216,10 @@ namespace ProjectFrontier.Farm.Tests
             };
             TreeGrove g = Grove(); var axe = new AxeState();
             g.LoadFrom(data, axe, 0f);
-            Assert.AreEqual(AxeState.MaxDurability, axe.Durability);
             Assert.AreEqual(TreeTable.OakHitsToFell - 1, g.State(0).HitsTaken);
             Assert.IsTrue(g.State(1).Felled);
             Assert.AreEqual(TreeTable.PineRegrowSec, g.State(1).RegrowRemainingSec, 0.01f);
+            Assert.AreEqual(ChopOutcome.Felled, g.Chop(0, axe).Outcome);
         }
 
         [Test]
@@ -199,7 +233,7 @@ namespace ProjectFrontier.Farm.Tests
             TreeGrove g = Grove(); var axe = new AxeState();
             g.LoadFrom(data, axe, 0f);
             Assert.IsFalse(g.State(0).Felled);
-            Assert.AreEqual(10, axe.Durability);
+            Assert.IsTrue(g.Chop(0, axe).Landed);
         }
 
         [Test]
@@ -226,18 +260,7 @@ namespace ProjectFrontier.Farm.Tests
             Swing(g, axe, 0, TreeTable.OakHitsToFell);              // local: oak felled
             g.LoadFrom(new GroveSaveData { axeDurability = 7 }, axe, 0f);   // cloud: nothing felled
             Assert.IsFalse(g.State(0).Felled);
-            Assert.AreEqual(7, axe.Durability);
-        }
-
-        [Test]
-        public void AxeState_NegativeSaved_MeansFull_AndZeroStaysBroken()
-        {
-            var axe = new AxeState();
-            axe.LoadSaved(-1);
-            Assert.AreEqual(AxeState.MaxDurability, axe.Durability);
-            axe.LoadSaved(0);
-            Assert.IsTrue(axe.IsBroken);
-            Assert.IsFalse(axe.TryUse());
+            Assert.IsTrue(g.Chop(0, axe).Landed);
         }
 
         [Test]

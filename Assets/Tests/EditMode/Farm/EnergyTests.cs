@@ -26,6 +26,33 @@ namespace ProjectFrontier.Farm.Tests
         }
 
         [Test]
+        public void Chop_CostsTwoEnergy_MatchingTillAndHarvest()
+        {
+            Assert.AreEqual(2, EnergyRules.Cost(EnergyAction.Chop));
+            Assert.AreEqual(EnergyRules.Cost(EnergyAction.Till), EnergyRules.Cost(EnergyAction.Chop));
+            Assert.AreEqual(EnergyRules.Cost(EnergyAction.Harvest), EnergyRules.Cost(EnergyAction.Chop));
+
+            var e = new EnergyState();
+            e.Spend(EnergyAction.Chop);
+            Assert.AreEqual(EnergyRules.MaxEnergy - 2, e.Current);
+        }
+
+        [Test]
+        public void Chop_NeverBlocksAtZeroEnergy()
+        {
+            var e = new EnergyState();
+            e.LoadFrom(0);
+            Assert.AreEqual(0, EnergyRules.AfterSpend(0, EnergyAction.Chop));
+            e.Spend(EnergyAction.Chop);
+            Assert.AreEqual(0, e.Current);
+            Assert.IsTrue(e.IsTired);
+
+            var grove = new TreeGrove(new[] { new TreeSpot(TreeKind.Oak, 0f, 0f) });
+            GroveChop chop = grove.Chop(0, new AxeState());
+            Assert.IsTrue(chop.Landed);
+        }
+
+        [Test]
         public void BecameTired_FiresOnceOnTheDropToZero()
         {
             var e = new EnergyState();
