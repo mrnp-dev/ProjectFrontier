@@ -503,6 +503,27 @@ namespace ProjectFrontier
         }
 
         /// <summary>Bram forges the next weapon/armour tier from gold + ruins loot (#22).</summary>
+        /// <summary>Bram's repair counter (#236): one confirmed repair, gold deducted once, then saved.</summary>
+        public bool RepairGear(GearInstance gear, out string message)
+        {
+            message = string.Empty;
+            if (Inventory == null) return false;
+            RepairRefusal refusal = Inventory.RepairGear(gear);
+            if (refusal != RepairRefusal.None)
+            {
+                message = RepairServiceText.RefusalText(refusal).ToUpperInvariant();
+                StatusFeedback?.Invoke(message);
+                return false;
+            }
+            _dirty = true;
+            SynthAudioManager.Instance?.PlayMilestone();
+            GearDef def = GearDefs.Get(gear.DefId);
+            message = "REPAIRED " + (def != null ? def.Name.ToUpperInvariant() : "GEAR");
+            SaveNow(forceCloud: true);
+            StatusFeedback?.Invoke(message);
+            return true;
+        }
+
         public bool ForgeUpgrade(GearSlot slot, out string message)
         {
             message = string.Empty;

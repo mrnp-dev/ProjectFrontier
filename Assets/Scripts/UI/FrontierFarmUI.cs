@@ -16,7 +16,9 @@ namespace ProjectFrontier
         /// <summary>Bram's forge (#22): gear upgrades from ruins loot, and he buys loot. Opened at the anvil.</summary>
         Forge = 3,
         /// <summary>The homestead pet pen (#23): feed, follow/stay, upgrades. Opened at the pen.</summary>
-        PetPen = 4
+        PetPen = 4,
+        /// <summary>Bram's repair counter (#236): damaged gear with the price shown before confirm. Opened from the forge tab.</summary>
+        Repair = 5
     }
 
     /// <summary>
@@ -267,6 +269,7 @@ namespace ProjectFrontier
                     FarmModalTab.PipShop => "PIP'S HERB STALL · SEEDS & RECIPES",
                     FarmModalTab.Forge => "BRAM'S FORGE · BLADES & ARMOUR",
                     FarmModalTab.PetPen => "HOMESTEAD PEN · YOUR COMPANION",
+                    FarmModalTab.Repair => "BRAM'S REPAIRS · MEND YOUR GEAR",
                     _ => "HOMESTEAD SATCHEL · SEEDS, HERBS & POTIONS"
                 };
             }
@@ -285,6 +288,10 @@ namespace ProjectFrontier
                 else if (ActiveTab == FarmModalTab.PetPen)
                 {
                     modalStandingText.text = PetStatusLine(mgr.Pet);
+                }
+                else if (ActiveTab == FarmModalTab.Repair)
+                {
+                    modalStandingText.text = "BRAM: \"BRING ME WHAT'S BATTERED.\"";
                 }
                 else if (ActiveTab == FarmModalTab.Craft)
                 {
@@ -320,6 +327,9 @@ namespace ProjectFrontier
                     break;
                 case FarmModalTab.PetPen:
                     BuildPetPenRows(mgr, inv);
+                    break;
+                case FarmModalTab.Repair:
+                    BuildRepairRows(mgr, inv);
                     break;
             }
         }
@@ -552,6 +562,8 @@ namespace ProjectFrontier
         private void BuildForgeRows(FrontierFarmManager mgr, InventoryState inv)
         {
             RelationshipState bram = mgr.GetBramStanding();
+            AddActionRow("REPAIR GEAR", "Mend damaged blades and armour. The price is shown before you confirm.", "REPAIRS", true,
+                FrontierPalette.FrontierTeal, () => SwitchTab(FarmModalTab.Repair));
             AddForgeRow(mgr, inv, GearSlot.Weapon, bram);
             AddForgeRow(mgr, inv, GearSlot.Armor, bram);
 
@@ -568,6 +580,28 @@ namespace ProjectFrontier
                     FrontierPalette.FrontierTeal, () => { mgr.SellLootToBram(id, 1, out string msg); ShowFeedbackToast(msg); });
             }
             if (!anyLoot) AddInfoRow("Bram: \"Bring me ore and spoils from the Frontier Ruins, east of the square.\"");
+        }
+
+        private readonly List<RepairRow> _repairRows = new List<RepairRow>(8);
+
+        private void BuildRepairRows(FrontierFarmManager mgr, InventoryState inv)
+        {
+            AddActionRow("BACK TO THE FORGE", "Upgrades and selling loot.", "BACK", true, FrontierPalette.SlatePanel,
+                () => SwitchTab(FarmModalTab.Forge));
+            RepairPanelModel.Build(inv.Gear, inv.Gold, _repairRows);
+            if (_repairRows.Count == 0)
+            {
+                AddInfoRow("Bram: \"Nothing here needs mending. Come back when it's seen some fighting.\"");
+                return;
+            }
+            for (int i = 0; i < _repairRows.Count; i++)
+            {
+                RepairRow row = _repairRows[i];
+                GearInstance gear = row.Gear;
+                AddActionRow(row.Title, row.Detail, row.ButtonLabel, row.CanConfirm,
+                    row.CanConfirm ? FrontierPalette.EmberOrange : FrontierPalette.ForgeSoot,
+                    () => { mgr.RepairGear(gear, out string msg); ShowFeedbackToast(msg); });
+            }
         }
 
         private void AddForgeRow(FrontierFarmManager mgr, InventoryState inv, GearSlot slot, RelationshipState bram)
